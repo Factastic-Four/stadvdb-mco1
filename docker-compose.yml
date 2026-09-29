@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    container_name: mco1-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mco1}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mco1}
+      POSTGRES_DB: ${POSTGRES_DB:-mco1}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./data:/data:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

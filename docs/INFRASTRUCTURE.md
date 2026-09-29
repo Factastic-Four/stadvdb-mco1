@@ -1,0 +1,162 @@
+###### Setup as of 09-29-26
+
+---
+
+# Infrastructure and Environment
+
+This project runs locally. There is no cloud deployment. The infrastructure is one PostgreSQL container, a Python API, a Vite dev server, and a GitHub Actions pipeline that checks every push.
+
+## 1. Architecture
+
+```
+  Browser ──> Vite dev server (:5173) ──/api──> FastAPI (:8000) ──> PostgreSQL (:5432, Docker)
+                                                                        ^
+                                                        ./data mounted read-only at /data
+```
+
+| Component      | How it runs                                    | Port | Started by                              |
+| :------------- | :--------------------------------------------- | :--- | :-------------------------------------- |
+| **PostgreSQL** | Docker container `mco1-db` (`postgres:16`)     | 5432 | `docker compose up -d`                  |
+| **API**        | uvicorn                                        | 8000 | `uv run uvicorn mco1.api.main:app --reload`  |
+| **Web (dev)**  | Vite                                           | 5173 | `cd web && bun run dev`                 |
+
+In development the Vite server proxies every `/api` request to `http://localhost:8000` (see `web/vite.config.ts`). For a single-process run, build the frontend with `cd web && bun run build`. FastAPI then serves `web/dist` at `/` if that folder exists.
+
+## 2. Database Container
+
+Defined in `docker-compose.yml`.
+
+| Setting        | Value                                                          |
+| :------------- | :------------------------------------------------------------- |
+| **Image**      | `postgres:16` (pinned to major version 16)                     |
+| **Container**  | `mco1-db`                                                      |
+| **Volume**     | `pgdata` (named volume, survives `docker compose down`)        |
+| **Data mount** | `./data` mounted read-only at `/data` inside the container     |
+| **Healthcheck**| `pg_isready` every 5 seconds                                   |
+| **Defaults**   | user `mco1`, password `mco1`, database `mco1`                  |
+
+### Common operations
+
+| Task                         | Command                                                |
+| :--------------------------- | :----------------------------------------------------- |
+| Start                        | `docker compose up -d`                                 |
+| Check health                 | `docker inspect -f '{{.State.Health.Status}}' mco1-db` |
+| psql shell                   | `docker exec -it mco1-db psql -U mco1 -d mco1`         |
+| Run a SQL file (macOS/Linux) | `docker exec -i mco1-db psql -U mco1 -d mco1 < schema/001_example.sql` |
+| Run a SQL file (PowerShell)  | `Get-Content schema/001_example.sql \| docker exec -i mco1-db psql -U mco1 -d mco1` |
+| Logs                         | `docker compose logs -f db`                            |
+| Stop, keep data              | `docker compose down`                                  |
+| **Wipe and start over**      | `docker compose down -v`                               |
+
+### Why `./data` is read-only
+
+The container can read the Parquet and CSV files (for example, with `COPY` or `file_fdw`) but can never modify the raw data. Raw files are the source of truth for the ETL.
+
+### Gotchas
+
+- **Credentials only apply on first start.** `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` are read only when the `pgdata` volume is created. If you change them in `.env` later, run `docker compose down -v` to recreate the volume, or the old credentials stay.
+- **Port 5432 already in use.** You probably have a local PostgreSQL running. Stop it, or change the left side of the port mapping in `docker-compose.yml` and update `DATABASE_URL`.
+- **Everyone has their own database.** The volume is local to your machine. Share schema and ETL through the repo, never through a shared database.
+
+## 3. Environment Variables
+
+Copy the template once: `cp .env.example .env`. `.env` is gitignored. Never commit it.
+
+| Key                 | Used by                | Purpose                                      |
+| :------------------ | :--------------------- | :------------------------------------------- |
+| `POSTGRES_USER`     | Docker Compose         | Database user created on first start         |
+| `POSTGRES_PASSWORD` | Docker Compose         | Password for that user                       |
+| `POSTGRES_DB`       | Docker Compose         | Database created on first start              |
+| `DATABASE_URL`      | Python (`mco1/db.py`)   | Connection string used by the API and ETL    |
+
+`DATABASE_URL` format: `postgresql://<user>:<password>@localhost:5432/<database>`. It must match the three values above.
+
+If you add a new variable, add it to `.env.example` in the same commit and to this table.
+
+## 4. Python Environment
+
+- Managed by **uv**. Dependencies are declared in `pyproject.toml`. `uv.lock` pins exact versions and is committed.
+- `package = false`: the project is a set of scripts and an app, not an installable package.
+- Add a dependency with `uv add <name>` (or `uv add --dev <name>`). Commit `pyproject.toml` and `uv.lock` together.
+- Run everything through `uv run ...`, so the right virtual environment (`.venv`) is used automatically.
+
+## 5. Frontend Environment
+
+- Managed by **Bun**. `web/bun.lock` is committed.
+- Add a dependency with `cd web && bun add <name>`.
+- Tailwind v4 is loaded through the `@tailwindcss/vite` plugin and a single `@import "tailwindcss";` in `web/src/app.css`. There is no `tailwind.config.js`.
+
+## 6. CI Pipeline (GitHub Actions)
+
+| Workflow          | File                                   | Trigger                                  | Responsibility                                          |
+| :---------------- | :------------------------------------- | :--------------------------------------- | :------------------------------------------------------ |
+| **CI**            | `.github/workflows/ci.yml`             | Push or PR to `master`                   | Backend lint, format check, tests. Frontend type check, build |
+| **QA Handoff**    | `.github/workflows/qa-handoff.yml`     | Push to `master` with `#qa` in the message | Labels the issue `qa-pending`, assigns the author, comments |
+
+The CI workflow has two parallel jobs:
+
+| Job        | Steps                                                                 |
+| :--------- | :-------------------------------------------------------------------- |
+| `backend`  | `uv sync --frozen`, `ruff check`, `ruff format --check`, `pytest`     |
+| `frontend` | `bun install --frozen-lockfile`, `bun run check`, `bun run build`     |
+
+| Safety feature      | Mechanism                                  | Benefit                                          |
+| :------------------ | :----------------------------------------- | :----------------------------------------------- |
+| **Concurrency**     | `cancel-in-progress: true`                 | A newer push cancels the older run               |
+| **Frozen installs** | `--frozen` / `--frozen-lockfile`           | CI fails if the lockfile is out of date          |
+| **Empty test suite**| Treats pytest exit code 5 as success       | Lets CI pass before the first test exists        |
+
+CI does not run a database. When we add tests that need PostgreSQL, add a `services: postgres` block to the `backend` job. `DATABASE_URL` is already set at the workflow level for that.
+
+## 7. One-Time GitHub Setup (Repo Admin)
+
+Do this once, right after the repo (`Factastic-Four/stadvdb-mco1`) is created and pushed. The QA Handoff workflow only works if the labels exist.
+
+**Labels** (create with the GitHub CLI):
+
+```bash
+gh label create to-do        --color 0E8A16 --description "Spec ready"
+gh label create in-progress  --color FBCA04 --description "Someone is coding"
+gh label create qa-pending   --color 1D76DB --description "On master, waiting for review"
+gh label create qa-failed    --color D93F0B --description "Review found problems"
+gh label create completed    --color 5319E7 --description "Verified and done"
+```
+
+**Branch and Actions settings:**
+
+1. Default branch: `master`.
+2. Settings → Actions → General → Workflow permissions: leave the default. The QA Handoff workflow requests `issues: write` itself.
+3. Optional: add a branch protection rule on `master` that requires the `backend` and `frontend` checks to pass for pull requests. Trunk-based pushes still go directly to `master`, so CI on `master` is our safety net.
+
+**Discord notifications (optional):** two separate pieces.
+
+1. **Activity feed:** Settings → Webhooks → Add webhook. Payload URL is the Discord webhook URL **plus `/github`**, content type `application/json`. This posts pushes, issues and so on into a channel.
+2. **QA role ping:** the `#qa` workflow posts a message that mentions the QA role. Embeds from the feed above show mentions but do not notify anyone, so this is a separate step. Set both:
+   - **Secret** `DISCORD_WEBHOOK_URL`: the plain Discord webhook URL, **without** `/github`.
+   - **Variable** `DISCORD_QA_ROLE_ID`: in Discord, turn on Settings → Advanced → Developer Mode, then right-click the role → Copy Role ID.
+
+   Set them under repo Settings → Secrets and variables → Actions. If either is missing, the ping step skips itself and nothing breaks. Never commit the webhook URL.
+
+**Project board:** the `#qa` automation only changes issue **labels**. It never touches a Project's Status field, so a board with columns does not move cards by itself. Use the labels as the source of truth:
+
+```bash
+gh auth refresh -s project      # one-time, adds the projects scope
+gh project create --owner Factastic-Four --title "MCO1"
+gh project link <number> --owner Factastic-Four --repo Factastic-Four/stadvdb-mco1
+```
+
+Then, in the browser: open the project, add a **Table** view, and group it by **Labels**. In the project's Workflows settings, turn on "Auto-add to project" for this repo. New issues then appear on the board on their own.
+
+## 8. Troubleshooting
+
+| Symptom                                          | Likely cause and fix                                                        |
+| :----------------------------------------------- | :-------------------------------------------------------------------------- |
+| `/health` returns 500                            | Database not running or `DATABASE_URL` wrong. Run `docker compose ps`       |
+| `KeyError: 'DATABASE_URL'`                       | No `.env` file. Run `cp .env.example .env`                                  |
+| Container never becomes healthy                  | `docker compose logs db`. Often a port conflict or a stale volume           |
+| Changed `.env` credentials and nothing changed   | Volume was already initialized. `docker compose down -v` (deletes data)     |
+| `ruff format --check` fails in CI                | Run `uv run ruff format .` and commit                                       |
+| CI fails on the lockfile                         | Run `uv sync` or `bun install`, and commit the updated lockfile             |
+| `docker exec` fails with a `C:/Program Files/Git/...` path | You are in Git Bash. Use PowerShell, or prefix with `MSYS_NO_PATHCONV=1` |
+| `docker` command fails on Windows                | Docker Desktop is not running. Start it and wait for the green status       |
+| Frontend `/api` calls fail in dev                | The API is not running on port 8000                                         |

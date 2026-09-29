@@ -1,0 +1,111 @@
+<div align="center">
+  <h1 align="center">STADVDB MCO1</h1>
+  <p>Query Processing in a Data Warehouse: NYC TLC Green Taxi trip records.</p>
+
+<a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a>
+<a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" /></a>
+<a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" /></a>
+<a href="https://docs.astral.sh/uv/"><img src="https://img.shields.io/badge/uv-managed-DE5FE9?style=flat-square&logo=uv&logoColor=white" alt="uv" /></a>
+<a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" /></a>
+<a href="https://svelte.dev/"><img src="https://img.shields.io/badge/Svelte-5-FF3E00?style=flat-square&logo=svelte&logoColor=white" alt="Svelte" /></a>
+<a href="https://bun.sh/"><img src="https://img.shields.io/badge/Bun-1.x-000000?style=flat-square&logo=bun&logoColor=white" alt="Bun" /></a>
+<a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" /></a>
+
+</div>
+
+---
+
+###### Setup as of 09-29-26
+
+---
+
+## What This Is
+
+A course project for STADVDB (Section S40A). The goal:
+
+1. Load one year of NYC Green Taxi trip data (monthly Parquet files plus the Taxi Zone Lookup CSV) into PostgreSQL through a Python ETL script (staging table, cleaning, warehouse load).
+2. Model it as a star/snowflake schema (1 fact table, 3 or more dimensions).
+3. Serve parameter-driven OLAP reports (roll-up, drill-down, slice, dice) through a web app.
+4. Measure and improve query performance (indexes, rewrites, `EXPLAIN ANALYZE`) and write it up in the technical report.
+
+## Tech Stack
+
+| Layer               | Technology                              |
+| :------------------ | :-------------------------------------- |
+| **Database**        | PostgreSQL 16 (Docker)                  |
+| **ETL**             | Python 3.11+, pandas, pyarrow, psycopg  |
+| **Backend**         | FastAPI + uvicorn                       |
+| **Frontend**        | Svelte + Vite (no SvelteKit)            |
+| **Styling**         | Tailwind CSS v4 + Flowbite Svelte       |
+| **Charts / Tables** | Chart.js, TanStack Table                |
+| **Python tooling**  | uv, ruff, pytest                        |
+| **JS tooling**      | Bun                                     |
+
+## Documentation Index
+
+- [Workflow and Contributing](./docs/CONTRIBUTING.md): how we work, commit, and hand off. **Read this first.**
+- [Infrastructure and CI](./docs/INFRASTRUCTURE.md): Docker, environment variables, database access, GitHub setup.
+
+## Project Structure
+
+| Directory  | Description                                                      |
+| :--------- | :--------------------------------------------------------------- |
+| `data/`    | Parquet files and the zone CSV. Contents are gitignored          |
+| `schema/`  | SQL for the warehouse (dimensions, fact table, indexes)          |
+| `src/mco1/`| The Python package (`db.py` is shared by API and ETL)            |
+| `src/mco1/api/` | FastAPI backend (`main.py` routes)                          |
+| `src/mco1/etl/` | ETL: staging, cleaning, warehouse load                      |
+| `web/`     | Svelte frontend (Vite dev server proxies `/api` to the backend)  |
+| `tests/`   | pytest tests                                                     |
+| `report/`  | Technical report (ACM format). PDFs are gitignored               |
+| `notes/`   | Working notes, `EXPLAIN ANALYZE` results, meeting notes          |
+| `docs/`    | Team documentation                                               |
+
+## Quick Setup
+
+**Prerequisites:** [Git](https://git-scm.com/), [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh/). Windows users: use PowerShell and follow [Windows Setup](./docs/CONTRIBUTING.md#211-windows-setup). New here? The full step-by-step guide is in [CONTRIBUTING.md](./docs/CONTRIBUTING.md#2-getting-started-new-teammate).
+
+```bash
+cp .env.example .env
+docker compose up -d
+uv sync
+uv run uvicorn mco1.api.main:app --reload
+```
+
+Check it works: <http://localhost:8000/health> should return the PostgreSQL version.
+
+In a second terminal, for the frontend:
+
+```bash
+cd web && bun install && bun run dev
+```
+
+Download the data into `data/` (it is gitignored, so every teammate downloads their own copy). The database container sees that folder read-only at `/data`.
+
+## Commands Reference
+
+### Development
+
+| Command                                    | Description                              |
+| :----------------------------------------- | :--------------------------------------- |
+| `uv sync`                                  | Install Python dependencies              |
+| `uv run uvicorn mco1.api.main:app --reload`     | Start the API on port 8000               |
+| `uv run ruff check .`                      | Lint                                     |
+| `uv run ruff format .`                     | Format                                   |
+| `uv run pytest`                            | Run tests                                |
+| `cd web && bun install`                    | Install frontend dependencies            |
+| `cd web && bun run dev`                    | Start the Vite dev server                |
+| `cd web && bun run check`                  | Type check Svelte and TypeScript         |
+| `cd web && bun run build`                  | Production build into `web/dist`         |
+
+After `bun run build`, the API serves the built frontend from `web/dist` at `/`, so a single `uvicorn` command runs everything.
+
+### Database
+
+| Command                                                  | Description                                  |
+| :------------------------------------------------------- | :------------------------------------------- |
+| `docker compose up -d`                                   | Start PostgreSQL                             |
+| `docker compose down`                                    | Stop it (data is kept)                       |
+| `docker compose down -v`                                 | Stop it and **delete all data**              |
+| `docker exec -it mco1-db psql -U mco1 -d mco1`           | Open a psql shell                            |
+| `docker compose logs -f db`                              | Follow database logs                         |
