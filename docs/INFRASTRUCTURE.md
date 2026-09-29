@@ -91,7 +91,8 @@ If you add a new variable, add it to `.env.example` in the same commit and to th
 | Workflow          | File                                   | Trigger                                  | Responsibility                                          |
 | :---------------- | :------------------------------------- | :--------------------------------------- | :------------------------------------------------------ |
 | **CI**            | `.github/workflows/ci.yml`             | Push or PR to `master`                   | Backend lint, format check, tests. Frontend type check, build |
-| **QA Handoff**    | `.github/workflows/qa-handoff.yml`     | Push to `master` with `#qa` in the message | Labels the issue `qa-pending`, assigns the author, comments |
+| **Sync Project**  | `.github/workflows/sync-project-status.yml` | A lifecycle label is added to an issue | Moves the issue's card to the matching Status column |
+| **QA Handoff**    | `.github/workflows/qa-handoff.yml`     | Push to `master` with `#qa` in the message | Labels the issue `qa-pending`, assigns the author, comments, pings Discord, moves the board card |
 
 The CI workflow has two parallel jobs:
 
@@ -137,15 +138,22 @@ gh label create completed    --color 5319E7 --description "Verified and done"
 
    Set them under repo Settings → Secrets and variables → Actions. If either is missing, the ping step skips itself and nothing breaks. Never commit the webhook URL.
 
-**Project board:** the `#qa` automation only changes issue **labels**. It never touches a Project's Status field, so a board with columns does not move cards by itself. Use the labels as the source of truth:
+**Project board (kanban):** cards move automatically when the lifecycle label changes. Two workflows do it:
 
-```bash
-gh auth refresh -s project      # one-time, adds the projects scope
-gh project create --owner Factastic-Four --title "MCO1"
-gh project link <number> --owner Factastic-Four --repo Factastic-Four/stadvdb-mco1
-```
+- `qa-handoff.yml` moves the card to **QA Pending** itself (labels set by a workflow do not trigger other workflows).
+- `sync-project-status.yml` moves the card when a person sets a lifecycle label by hand.
 
-Then, in the browser: open the project, add a **Table** view, and group it by **Labels**. In the project's Workflows settings, turn on "Auto-add to project" for this repo. New issues then appear on the board on their own.
+Both call `.github/scripts/sync-project-status.cjs`, which finds the org Project, adds the issue if it is missing, and sets its **Status**. If the two settings below are missing, the workflows print a warning and skip the board. Nothing else breaks.
+
+One-time setup per repo:
+
+1. **Create the project** under the org (Projects → New project → Board), for example "MCO1". Note the number at the end of its URL.
+2. **Set the Status options to exactly these five**, in this order: `To Do`, `In Progress`, `QA Pending`, `QA Failed`, `Completed`. (Project → Status field → edit options.) Matching ignores case and punctuation, but the names must otherwise be the same.
+3. **Link the project to the repo** and turn on "Auto-add to project" in the project's Workflows settings, so new issues land on the board.
+4. **Create a token** the workflow can use. `GITHUB_TOKEN` cannot write org Projects. Create a personal access token that can read and write the org's Projects (classic token with the `project` scope, or a fine-grained token with Organization projects: Read and write). It belongs to whoever creates it, so use an account that will stay in the org.
+5. **Add it to the repo** (Settings → Secrets and variables → Actions): secret `PROJECT_TOKEN` (the token) and variable `PROJECT_NUMBER` (the project number).
+
+Do steps 4 and 5 again for every new repo (for example MCO2), because org-level secrets are not available to private repos on the free plan.
 
 ## 8. Troubleshooting
 
