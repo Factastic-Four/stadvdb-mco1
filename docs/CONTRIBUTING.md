@@ -101,7 +101,7 @@ Bugs found outside a handoff go in a **Bug Report** issue (label `qa-failed`).
 
 ## 2. Getting Started (New Teammate)
 
-Do these in order. Each step has a check, so you know it worked before moving on. If you get stuck, see [Troubleshooting](./INFRASTRUCTURE.md#8-troubleshooting) before asking.
+Do these in order. Each step has a check, so you know it worked before moving on. If you get stuck, see [Troubleshooting](./INFRASTRUCTURE.md#9-troubleshooting) before asking.
 
 ### 2.1 Prerequisites
 
@@ -147,7 +147,7 @@ Windows gotchas:
 
 - **Use PowerShell, not Git Bash.** Git Bash rewrites paths like `/data` into `C:/Program Files/Git/data` and breaks `docker exec` commands. If you must use Git Bash, prefix the command with `MSYS_NO_PATHCONV=1`.
 - **Line endings.** The repo has a `.gitattributes` that forces LF, so files behave the same as on macOS and Linux. Do not turn `core.autocrlf` tricks on top of it. If a file shows every line as changed, re-clone.
-- **Redirects.** PowerShell does not support `<` to feed a file into a command. Use `Get-Content file.sql | docker exec -i mco1-db psql -U mco1 -d mco1` instead of `... < file.sql`.
+- **Redirects.** PowerShell does not support `<` to feed a file into a command. Use `Get-Content file.sql | docker exec -i mco1-db psql -U YOUR_USER -d YOUR_DATABASE` instead of `... < file.sql`, replacing the placeholders with values from `.env`.
 - **Local PostgreSQL.** If you installed PostgreSQL on Windows before, its service may already use port 5432. Stop it in `services.msc`, or you get a "port already in use" error.
 - **Optional WSL2.** If you prefer Linux tooling, WSL2 (Ubuntu) works too. Turn on Docker Desktop's WSL integration, clone inside the WSL filesystem (`~/`, not `/mnt/c/`), and follow the macOS/Linux commands.
 
@@ -163,7 +163,7 @@ uv sync                      # installs Python deps into .venv
 cd web && bun install        # installs frontend deps
 ```
 
-The defaults in `.env` work as they are. Do not change them unless you know why (see [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#3-environment-variables)).
+Replace every `your_*` placeholder in `.env` with local development values before starting Docker (see [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#3-environment-variables)).
 
 ### 2.3 Get the Data
 
@@ -181,9 +181,9 @@ Run each check. All of them must pass.
 | # | Check                | Command                                                        | Expected result                                  |
 | :- | :------------------ | :------------------------------------------------------------- | :----------------------------------------------- |
 | 1 | Database is healthy  | `docker inspect -f '{{.State.Health.Status}}' mco1-db`         | `healthy` (can take about 10 seconds after start) |
-| 2 | Can open psql        | `docker exec -it mco1-db psql -U mco1 -d mco1 -c 'select 1'`   | A table showing `1`                              |
+| 2 | Can open psql        | `docker exec -it mco1-db psql -U YOUR_USER -d YOUR_DATABASE -c 'select 1'` | A table showing `1`; use values from `.env` |
 | 3 | Data is visible      | `docker exec mco1-db ls /data`                                 | Your Parquet files and the CSV                   |
-| 4 | API works            | `uv run uvicorn mco1.api.main:app --reload`, then open <http://localhost:8000/health> | JSON with the PostgreSQL version |
+| 4 | API works            | `uv run uvicorn mco1.api.main:app --reload`, then open <http://localhost:8000/health> | `{"status":"ok"}` |
 | 5 | Frontend works       | `cd web && bun run dev`, then open <http://localhost:5173>     | The Vite + Svelte starter page                   |
 | 6 | Pre-flight passes    | The four commands in the [Pre-Flight Checklist](#pre-flight-checklist) | No errors                                 |
 

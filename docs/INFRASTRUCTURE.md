@@ -33,17 +33,20 @@ Defined in `docker-compose.yml`.
 | **Volume**     | `pgdata` (named volume, survives `docker compose down`)        |
 | **Data mount** | `./data` mounted read-only at `/data` inside the container     |
 | **Healthcheck**| `pg_isready` every 5 seconds                                   |
-| **Defaults**   | user `mco1`, password `mco1`, database `mco1`                  |
+| **Credentials**| Set locally in `.env`; `.env.example` contains placeholders     |
 
 ### Common operations
+
+In the commands below, replace `YOUR_USER` and `YOUR_DATABASE` with the values
+from `.env`.
 
 | Task                         | Command                                                |
 | :--------------------------- | :----------------------------------------------------- |
 | Start                        | `docker compose up -d`                                 |
 | Check health                 | `docker inspect -f '{{.State.Health.Status}}' mco1-db` |
-| psql shell                   | `docker exec -it mco1-db psql -U mco1 -d mco1`         |
-| Run a SQL file (macOS/Linux) | `docker exec -i mco1-db psql -U mco1 -d mco1 < schema/001_example.sql` |
-| Run a SQL file (PowerShell)  | `Get-Content schema/001_example.sql \| docker exec -i mco1-db psql -U mco1 -d mco1` |
+| psql shell                   | `docker exec -it mco1-db psql -U YOUR_USER -d YOUR_DATABASE` |
+| Run a SQL file (macOS/Linux) | `docker exec -i mco1-db psql -U YOUR_USER -d YOUR_DATABASE < schema/001_example.sql` |
+| Run a SQL file (PowerShell)  | `Get-Content schema/001_example.sql \| docker exec -i mco1-db psql -U YOUR_USER -d YOUR_DATABASE` |
 | Logs                         | `docker compose logs -f db`                            |
 | Stop, keep data              | `docker compose down`                                  |
 | **Wipe and start over**      | `docker compose down -v`                               |
@@ -62,14 +65,24 @@ The container can read the Parquet and CSV files (for example, with `COPY` or `f
 
 Copy the template once: `cp .env.example .env`. `.env` is gitignored. Never commit it.
 
-| Key                 | Used by                | Purpose                                      |
-| :------------------ | :--------------------- | :------------------------------------------- |
-| `POSTGRES_USER`     | Docker Compose         | Database user created on first start         |
-| `POSTGRES_PASSWORD` | Docker Compose         | Password for that user                       |
-| `POSTGRES_DB`       | Docker Compose         | Database created on first start              |
-| `DATABASE_URL`      | Python (`mco1/db.py`)   | Connection string used by the API and ETL    |
+| Key                                      | Used by        | Purpose                                                        |
+| :--------------------------------------- | :------------- | :------------------------------------------------------------- |
+| `POSTGRES_USER`                          | Docker Compose | Database user created on first start                           |
+| `POSTGRES_PASSWORD`                      | Docker Compose | Password for that user                                         |
+| `POSTGRES_DB`                            | Docker Compose | Database created on first start                                |
+| `DATABASE_URL`                           | Python         | PostgreSQL connection string used by the API and future ETL    |
+| `FRONTEND_ORIGINS`                       | API            | Comma-separated origins allowed by CORS                        |
+| `DATABASE_POOL_MIN_SIZE`                 | API            | Minimum idle connections; keep `0` so offline DB does not block startup |
+| `DATABASE_POOL_MAX_SIZE`                 | API            | Maximum open database connections                              |
+| `DATABASE_POOL_TIMEOUT_SECONDS`          | API            | Maximum wait for a pooled connection                           |
+| `DATABASE_CONNECT_TIMEOUT_SECONDS`       | API            | Maximum PostgreSQL connection attempt                          |
+| `DATABASE_STATEMENT_TIMEOUT_MILLISECONDS`| API            | Server-side maximum statement duration                         |
 
-`DATABASE_URL` format: `postgresql://<user>:<password>@localhost:5432/<database>`. It must match the three values above.
+`DATABASE_URL` format: `postgresql://<user>:<password>@localhost:5432/<database>`. It must match the three values above. Replace every `your_*` placeholder after copying `.env.example`; never commit `.env` or real credentials.
+
+For local development, `FRONTEND_ORIGINS=http://localhost:5173`. Separate multiple
+origins with commas and do not use `*` when credentialed browser requests are
+needed.
 
 If you add a new variable, add it to `.env.example` in the same commit and to this table.
 
@@ -80,13 +93,78 @@ If you add a new variable, add it to `.env.example` in the same commit and to th
 - Add a dependency with `uv add <name>` (or `uv add --dev <name>`). Commit `pyproject.toml` and `uv.lock` together.
 - Run everything through `uv run ...`, so the right virtual environment (`.venv`) is used automatically.
 
-## 5. Frontend Environment
+## 5. API Contracts
+
+Start the API with:
+
+```bash
+uv run uvicorn mco1.api.main:app --reload
+```
+
+FastAPI also publishes interactive OpenAPI documentation at
+<http://localhost:8000/docs>.
+
+### Health
+
+| Endpoint         | Success body       | Behavior                                                   |
+| :--------------- | :----------------- | :--------------------------------------------------------- |
+| `GET /health`    | `{"status":"ok"}` | Process liveness. Does not access PostgreSQL.               |
+| `GET /health/db` | `{"status":"ok"}` | Runs `SELECT 1`; returns 503 if a connection is unavailable. |
+
+Readiness failures return HTTP 503 with `{"detail":"Database is unavailable."}`.
+Internal database exceptions and connection details are logged server-side and
+are not returned to clients.
+
+### Dimension filters
+
+| Endpoint                    | Response item                                            |
+| :-------------------------- | :------------------------------------------------------- |
+| `GET /filters/boroughs`     | `{"id":"Brooklyn","label":"Brooklyn"}`              |
+| `GET /filters/zones`        | `{"id":18,"label":"Bedford","borough":"Brooklyn"}` |
+| `GET /filters/zones?borough=Brooklyn` | Same zone item, limited by exact borough match  |
+| `GET /filters/vendors`      | `{"id":1,"label":"Creative Mobile Technologies"}`    |
+| `GET /filters/payment-types`| `{"id":1,"label":"Credit card"}`                      |
+| `GET /filters/rate-codes`   | `{"id":1,"label":"Standard rate"}`                    |
+| `GET /filters/trip-types`   | `{"id":1,"label":"Street-hail"}`                      |
+
+Every response is a JSON list. Results are deterministically ordered by readable
+label and identifier. Boroughs are distinct and non-null. Dimension labels are
+returned unchanged, including explicit `Not recorded` rows. Empty tables return
+HTTP 200 with `[]`. User-supplied boroughs are passed as bound SQL parameters.
+The `borough` field on a zone item may be `null`, matching the current warehouse
+schema. Location rows without a readable `zone` label are omitted.
+
+The filter API reads these interfaces from `schema/schema.sql`:
+
+- `warehouse.dim_location(location_key, zone, borough)`
+- `warehouse.dim_vendor(vendor_key, vendor_name)`
+- `warehouse.dim_payment_type(payment_type_key, payment_type_name)`
+- `warehouse.dim_rate_code(rate_code_key, rate_code_name)`
+- `warehouse.dim_trip_type(trip_type_key, trip_type_name)`
+
+The schema and dimension seeds must be loaded separately; the API never creates
+or seeds tables at startup. Until then, filter requests return HTTP 503 with
+`{"detail":"Required warehouse dimension tables are unavailable."}`. Other
+database failures return HTTP 503 with `{"detail":"Database is unavailable."}`.
+
+### Backend tests
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+```
+
+The API tests use an in-process fake connection pool and never access or modify a
+developer database.
+
+## 6. Frontend Environment
 
 - Managed by **Bun**. `web/bun.lock` is committed.
 - Add a dependency with `cd web && bun add <name>`.
 - Tailwind v4 is loaded through the `@tailwindcss/vite` plugin and a single `@import "tailwindcss";` in `web/src/app.css`. There is no `tailwind.config.js`.
 
-## 6. CI Pipeline (GitHub Actions)
+## 7. CI Pipeline (GitHub Actions)
 
 | Workflow          | File                                   | Trigger                                  | Responsibility                                          |
 | :---------------- | :------------------------------------- | :--------------------------------------- | :------------------------------------------------------ |
@@ -109,7 +187,7 @@ The CI workflow has two parallel jobs:
 
 CI does not run a database. When we add tests that need PostgreSQL, add a `services: postgres` block to the `backend` job. `DATABASE_URL` is already set at the workflow level for that.
 
-## 7. One-Time GitHub Setup (Repo Admin)
+## 8. One-Time GitHub Setup (Repo Admin)
 
 Do this once, right after the repo (`Factastic-Four/stadvdb-mco1`) is created and pushed. The QA Handoff workflow only works if the labels exist.
 
@@ -155,11 +233,12 @@ One-time setup per repo:
 
 Do steps 4 and 5 again for every new repo (for example MCO2), because org-level secrets are not available to private repos on the free plan.
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Symptom                                          | Likely cause and fix                                                        |
 | :----------------------------------------------- | :-------------------------------------------------------------------------- |
-| `/health` returns 500                            | Database not running or `DATABASE_URL` wrong. Run `docker compose ps`       |
+| `/health/db` returns 503                         | Database is stopped, unreachable, or `DATABASE_URL` is wrong. Run `docker compose ps` |
+| A `/filters/*` endpoint returns 503              | Load the required dimension schema/seeds, or check database availability     |
 | `KeyError: 'DATABASE_URL'`                       | No `.env` file. Run `cp .env.example .env`                                  |
 | Container never becomes healthy                  | `docker compose logs db`. Often a port conflict or a stale volume           |
 | Changed `.env` credentials and nothing changed   | Volume was already initialized. `docker compose down -v` (deletes data)     |

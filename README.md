@@ -67,12 +67,20 @@ A course project for STADVDB (Section S40A). The goal:
 
 ```bash
 cp .env.example .env
+# Replace every your_* placeholder in .env with local development values.
 docker compose up -d
 uv sync
 uv run uvicorn mco1.api.main:app --reload
 ```
 
-Check it works: <http://localhost:8000/health> should return the PostgreSQL version.
+Check application liveness at <http://localhost:8000/health>. Check database
+readiness at <http://localhost:8000/health/db>. The liveness endpoint remains
+available when PostgreSQL is down.
+
+The warehouse schema and dimension seeds must be loaded separately before the
+`/filters/*` endpoints return options. See [Infrastructure and CI](./docs/INFRASTRUCTURE.md#5-api-contracts)
+for the tables read by the initial API. The API does not create or seed them at
+startup.
 
 In a second terminal, for the frontend:
 
@@ -107,5 +115,5 @@ After `bun run build`, the API serves the built frontend from `web/dist` at `/`,
 | `docker compose up -d`                                   | Start PostgreSQL                             |
 | `docker compose down`                                    | Stop it (data is kept)                       |
 | `docker compose down -v`                                 | Stop it and **delete all data**              |
-| `docker exec -it mco1-db psql -U mco1 -d mco1`           | Open a psql shell                            |
+| `docker exec -it mco1-db psql -U YOUR_USER -d YOUR_DATABASE` | Open a psql shell using values from `.env` |
 | `docker compose logs -f db`                              | Follow database logs                         |

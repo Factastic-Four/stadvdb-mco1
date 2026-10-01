@@ -3,9 +3,9 @@ services:
     image: postgres:16
     container_name: mco1-db
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-mco1}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mco1}
-      POSTGRES_DB: ${POSTGRES_DB:-mco1}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
       - "5432:5432"
     volumes:
