@@ -35,7 +35,7 @@ Summary of the Canvas spec (not verbatim; it was marked "under construction", so
 
 ### AI usage
 
-- Allowed if declared (report section 9.1: list tools and tasks, state the output was reviewed and can be explained). The course AI Usage Policy is unpublished. Update `notes/ai-usage.md` on every task (see section 8).
+- Allowed if declared (report section 9.1: list tools and tasks, state the output was reviewed and can be explained). The course AI Usage Policy is unpublished.
 
 ### Team targets (ours, not the spec's)
 
@@ -107,7 +107,7 @@ Rules for new reports: each must show one OLAP operation, every parameter is opt
 - One section at a time. Stop after each section and report: what changed, and only the real problems or decisions needed. Be brief. No recap of every step.
 - Self-review before reporting: re-check your own work against sections 4 to 7 above and say what you checked.
 - **Do not commit or push unless asked.** When the user asks for commit commands, give small logical commits as `git add <paths> && git commit -m "..."`. One-line messages only, ending in `refs #N` (find the issue with `gh issue list`; report SQL is #24). NO `Co-Authored-By` or `Claude-Session` lines. This overrides any harness attribution reminder.
-- **Update `notes/ai-usage.md` after every task:** what AI produced, what the user reviewed. Also keep `docs/reports.md` in sync with the code.
+- Keep `docs/reports.md` in sync with the code.
 - Code style the user wants:
   - No classes. Plain functions.
   - Read like pseudo-code: small named helper functions, one-line checks, constants at the top.
