@@ -120,7 +120,7 @@ async def test_given_configured_frontend_when_preflight_requested_then_cors_is_a
 
     async with client_for_pool(settings, pool) as client:
         response = await client.options(
-            "/filters/zones",
+            "/api/filters/zones",
             headers={
                 "Origin": "http://localhost:5173",
                 "Access-Control-Request-Method": "GET",
@@ -163,37 +163,37 @@ async def test_given_database_unavailable_when_checking_readiness_then_503_is_sa
     ("path", "table_name", "rows", "expected"),
     [
         (
-            "/filters/boroughs",
+            "/api/filters/boroughs",
             "warehouse.dim_location",
             [{"id": "Bronx", "label": "Bronx"}],
             [{"id": "Bronx", "label": "Bronx"}],
         ),
         (
-            "/filters/zones",
+            "/api/filters/zones",
             "warehouse.dim_location",
             [{"id": -1, "label": "Not recorded", "borough": None}],
             [{"id": -1, "label": "Not recorded", "borough": None}],
         ),
         (
-            "/filters/vendors",
+            "/api/filters/vendors",
             "warehouse.dim_vendor",
             [{"id": 1, "label": "Creative Mobile Technologies"}],
             [{"id": 1, "label": "Creative Mobile Technologies"}],
         ),
         (
-            "/filters/payment-types",
+            "/api/filters/payment-types",
             "warehouse.dim_payment_type",
             [{"id": 5, "label": "Unknown"}],
             [{"id": 5, "label": "Unknown"}],
         ),
         (
-            "/filters/rate-codes",
+            "/api/filters/rate-codes",
             "warehouse.dim_rate_code",
             [{"id": 99, "label": "Not recorded"}],
             [{"id": 99, "label": "Not recorded"}],
         ),
         (
-            "/filters/trip-types",
+            "/api/filters/trip-types",
             "warehouse.dim_trip_type",
             [{"id": 3, "label": "Not recorded"}],
             [{"id": 3, "label": "Not recorded"}],
@@ -227,7 +227,9 @@ async def test_given_borough_when_requesting_zones_then_query_uses_bound_paramet
     pool = FakePool(rows_by_query=lambda _query, _parameters: rows)
 
     async with client_for_pool(settings, pool) as client:
-        response = await client.get("/filters/zones", params={"borough": "Brooklyn"})
+        response = await client.get(
+            "/api/filters/zones", params={"borough": "Brooklyn"}
+        )
 
     query, parameters = pool.executed[0]
     assert response.status_code == 200
@@ -244,7 +246,7 @@ async def test_given_empty_dimension_when_requesting_filter_then_empty_list_is_r
     pool = FakePool()
 
     async with client_for_pool(settings, pool) as client:
-        response = await client.get("/filters/vendors")
+        response = await client.get("/api/filters/vendors")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -257,7 +259,7 @@ async def test_given_missing_schema_when_requesting_filter_then_503_is_safe(
     pool = FakePool(query_error=UndefinedTable("raw database exception"))
 
     async with client_for_pool(settings, pool) as client:
-        response = await client.get("/filters/vendors")
+        response = await client.get("/api/filters/vendors")
 
     assert response.status_code == 503
     assert response.json() == {
@@ -273,8 +275,26 @@ async def test_given_database_unavailable_when_requesting_filter_then_503_is_saf
     pool = FakePool(connection_error=PoolTimeout("raw connection exception"))
 
     async with client_for_pool(settings, pool) as client:
-        response = await client.get("/filters/vendors")
+        response = await client.get("/api/filters/vendors")
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database is unavailable."}
     assert "raw connection exception" not in response.text
+
+
+def test_given_any_route_then_it_lives_under_api_or_health() -> None:
+    """The Vite dev server proxies only /api, so other paths 404 from the frontend."""
+    app = create_app(
+        settings=Settings(
+            database_url="postgresql://unused:unused@127.0.0.1:1/unused",
+            frontend_origins=("http://localhost:5173",),
+        )
+    )
+    # The OpenAPI schema lists every API route. FastAPI's own /docs pages and the
+    # static frontend mount are not in it, so they are not checked.
+    paths = list(app.openapi()["paths"])
+
+    outside = [p for p in paths if not p.startswith(("/api/", "/health"))]
+    assert outside == []
+    assert "/api/filters/zones" in paths
+    assert "/api/reports" in paths

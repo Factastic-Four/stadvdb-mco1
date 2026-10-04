@@ -12,7 +12,7 @@ from mco1.db import get_database_pool
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/filters", tags=["filters"])
+router = APIRouter(prefix="/api/filters", tags=["filters"])
 
 SCHEMA_ERROR_RESPONSE = {status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse}}
 

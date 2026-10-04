@@ -15,6 +15,7 @@ class Settings:
     database_pool_timeout_seconds: float = 3.0
     database_connect_timeout_seconds: int = 3
     database_statement_timeout_milliseconds: int = 5_000
+    mock_mode: bool = False
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -34,6 +35,7 @@ class Settings:
             database_statement_timeout_milliseconds=int(
                 os.getenv("DATABASE_STATEMENT_TIMEOUT_MILLISECONDS", "5000")
             ),
+            mock_mode=os.getenv("MCO1_MOCK", "0") == "1",
         )
 
 

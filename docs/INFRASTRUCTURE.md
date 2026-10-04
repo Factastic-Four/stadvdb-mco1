@@ -77,6 +77,7 @@ Copy the template once: `cp .env.example .env`. `.env` is gitignored. Never comm
 | `DATABASE_POOL_TIMEOUT_SECONDS`          | API            | Maximum wait for a pooled connection                           |
 | `DATABASE_CONNECT_TIMEOUT_SECONDS`       | API            | Maximum PostgreSQL connection attempt                          |
 | `DATABASE_STATEMENT_TIMEOUT_MILLISECONDS`| API            | Server-side maximum statement duration                         |
+| `MCO1_MOCK`                              | API            | `1` makes `/api/reports` return fixed fake rows without querying the database |
 
 `DATABASE_URL` format: `postgresql://<user>:<password>@localhost:5432/<database>`. It must match the three values above. Replace every `your_*` placeholder after copying `.env.example`; never commit `.env` or real credentials.
 
@@ -119,13 +120,13 @@ are not returned to clients.
 
 | Endpoint                    | Response item                                            |
 | :-------------------------- | :------------------------------------------------------- |
-| `GET /filters/boroughs`     | `{"id":"Brooklyn","label":"Brooklyn"}`              |
-| `GET /filters/zones`        | `{"id":18,"label":"Bedford","borough":"Brooklyn"}` |
-| `GET /filters/zones?borough=Brooklyn` | Same zone item, limited by exact borough match  |
-| `GET /filters/vendors`      | `{"id":1,"label":"Creative Mobile Technologies"}`    |
-| `GET /filters/payment-types`| `{"id":1,"label":"Credit card"}`                      |
-| `GET /filters/rate-codes`   | `{"id":1,"label":"Standard rate"}`                    |
-| `GET /filters/trip-types`   | `{"id":1,"label":"Street-hail"}`                      |
+| `GET /api/filters/boroughs`     | `{"id":"Brooklyn","label":"Brooklyn"}`              |
+| `GET /api/filters/zones`        | `{"id":18,"label":"Bedford","borough":"Brooklyn"}` |
+| `GET /api/filters/zones?borough=Brooklyn` | Same zone item, limited by exact borough match  |
+| `GET /api/filters/vendors`      | `{"id":1,"label":"Creative Mobile Technologies"}`    |
+| `GET /api/filters/payment-types`| `{"id":1,"label":"Credit card"}`                      |
+| `GET /api/filters/rate-codes`   | `{"id":1,"label":"Standard rate"}`                    |
+| `GET /api/filters/trip-types`   | `{"id":1,"label":"Street-hail"}`                      |
 
 Every response is a JSON list. Results are deterministically ordered by readable
 label and identifier. Boroughs are distinct and non-null. Dimension labels are
@@ -157,6 +158,27 @@ uv run pytest
 
 The API tests use an in-process fake connection pool and never access or modify a
 developer database.
+
+The report tests (`tests/test_report_*.py`, `tests/test_reports_api.py`, `tests/test_bench.py`; they use the query template as report `example`) need PostgreSQL. They create a throwaway database named `mco1_test_<random>` on the server in `DATABASE_URL`, load the schema, the seeds and `tests/fixtures/sample_trips.sql` into it, and drop it at the end. The dev database is never written to. If `DATABASE_URL` is unset or the server is unreachable, these tests are skipped.
+
+### Benchmarking the reports
+
+```bash
+uv run python tests/bench.py --label baseline            # 5 runs each (default)
+uv run python tests/bench.py --label after-index --runs 10
+uv run python tests/bench.py --label manhattan --filter borough=Manhattan --filter payment_type=1
+```
+
+`tests/bench.py` times every registered report at every level, using the same query functions as the API (no HTTP), so it measures the database work. For each report, level and filter set it does one warm-up run that is not recorded, then `--runs` recorded runs. With no `--filter` it times each level twice: with no filter, and with `borough=Manhattan;payment_type=1`. Reports registered without a query are skipped with a message. With no reports registered, it times nothing. No statement timeout is applied, so slow queries on the full data still get a real time.
+
+It writes two files to `notes/bench/` (change with `--out-dir`), named `<label>-<YYYYMMDD-HHMMSS>`:
+
+| File | Content |
+| :-- | :-- |
+| `.csv` | One row per recorded run: `report, level, filters, run, milliseconds, row_count` |
+| `.json` | Label, start time, runs, machine (CPU, cores, RAM, OS), Postgres version and settings (`shared_buffers`, `work_mem`, `effective_cache_size`, `maintenance_work_mem`, `max_parallel_workers_per_gather`, `jit`), `fact_trip` row count and pickup date range, git commit (and whether there were uncommitted changes), the filter sets, skipped reports, failed queries, and the command line |
+
+Run the baseline on the full data **before** any optimization, and keep the CSV and JSON of every run: the report's timing tables are built from them. Close other heavy programs while it runs, and compare runs only when the JSON shows the same machine, Postgres settings and data size.
 
 ## 6. Frontend Environment
 
@@ -238,7 +260,7 @@ Do steps 4 and 5 again for every new repo (for example MCO2), because org-level 
 | Symptom                                          | Likely cause and fix                                                        |
 | :----------------------------------------------- | :-------------------------------------------------------------------------- |
 | `/health/db` returns 503                         | Database is stopped, unreachable, or `DATABASE_URL` is wrong. Run `docker compose ps` |
-| A `/filters/*` endpoint returns 503              | Load the required dimension schema/seeds, or check database availability     |
+| A `/api/filters/*` endpoint returns 503              | Load the required dimension schema/seeds, or check database availability     |
 | `KeyError: 'DATABASE_URL'`                       | No `.env` file. Run `cp .env.example .env`                                  |
 | Container never becomes healthy                  | `docker compose logs db`. Often a port conflict or a stale volume           |
 | Changed `.env` credentials and nothing changed   | Volume was already initialized. `docker compose down -v` (deletes data)     |

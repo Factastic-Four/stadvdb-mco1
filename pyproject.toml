@@ -26,6 +26,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/mco1"]
 
+[tool.ruff]
+extend-exclude = ["notes"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 

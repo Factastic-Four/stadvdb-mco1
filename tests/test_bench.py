@@ -1,0 +1,102 @@
+import csv
+import json
+from pathlib import Path
+
+import bench
+import pytest
+
+# The app has no reports yet, so these tests time the query template, registered
+# as report "example" by the example_report fixture. It has 2 levels, each timed
+# with 2 filter sets. Row counts come from the hand-worked results in
+# tests/fixtures/sample_trips.sql.
+pytestmark = pytest.mark.usefixtures("example_report")
+
+EXPECTED_ROWS_NO_FILTER = {
+    ("example", "borough"): 4,
+    ("example", "payment_type"): 5,
+}
+
+
+def run_bench(
+    sample_database_url: str, tmp_path: Path, *extra: str
+) -> tuple[list, dict]:
+    args = [
+        "--database-url", sample_database_url,
+        "--out-dir", str(tmp_path),
+        "--label", "test-label",
+        *extra,
+    ]  # fmt: skip
+    assert bench.main(args) == 0
+    csv_file = next(tmp_path.glob("*.csv"))
+    meta_file = next(tmp_path.glob("*.json"))
+    assert csv_file.stem == meta_file.stem
+    assert csv_file.name.startswith("test-label-")
+    with open(csv_file, newline="") as file:
+        rows = list(csv.DictReader(file))
+    return rows, json.loads(meta_file.read_text())
+
+
+def test_given_one_run_when_benchmarking_sample_then_one_row_per_query(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    rows, _ = run_bench(sample_database_url, tmp_path, "--runs", "1")
+
+    assert list(rows[0]) == bench.CSV_COLUMNS
+    assert len(rows) == 2 * 2
+    assert {row["run"] for row in rows} == {"1"}
+    assert all(float(row["milliseconds"]) >= 0 for row in rows)
+    assert {row["report"] for row in rows} == {"example"}
+    assert {row["filters"] for row in rows} == {
+        "none",
+        "borough=Manhattan;payment_type=1",
+    }
+    for row in rows:
+        key = (row["report"], row["level"])
+        if row["filters"] == "none" and key in EXPECTED_ROWS_NO_FILTER:
+            assert int(row["row_count"]) == EXPECTED_ROWS_NO_FILTER[key], key
+
+
+def test_given_all_reports_written_when_benchmarking_then_none_are_skipped(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    rows, metadata = run_bench(sample_database_url, tmp_path, "--runs", "1")
+
+    assert metadata["skipped_reports"] == []
+    assert metadata["failures"] == []
+    assert "example" in {row["report"] for row in rows}
+
+
+def test_given_metadata_file_then_it_records_machine_postgres_and_data(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    _, metadata = run_bench(sample_database_url, tmp_path, "--runs", "1")
+
+    assert metadata["label"] == "test-label"
+    assert metadata["runs_per_query"] == 1
+    assert metadata["data"]["fact_trip_rows"] == 34
+    assert metadata["data"]["first_pickup_date_key"] == 20250115
+    assert metadata["data"]["last_pickup_date_key"] == 20251231
+    assert metadata["postgres"]["version"].startswith("PostgreSQL 16")
+    assert set(metadata["postgres"]["settings"]) == set(bench.POSTGRES_SETTINGS)
+    assert metadata["machine"]["cpu_count"] >= 1
+    assert "started_at" in metadata
+    assert "git" in metadata
+
+
+def test_given_three_runs_when_benchmarking_then_runs_are_numbered_without_warm_up(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    rows, _ = run_bench(
+        sample_database_url, tmp_path, "--runs", "3", "--filter", "borough=Queens"
+    )
+
+    assert len(rows) == 2 * 3
+    assert sorted({row["run"] for row in rows}) == ["1", "2", "3"]
+    assert {row["filters"] for row in rows} == {"borough=Queens"}
+
+
+def test_given_bad_runs_or_filter_when_parsing_then_error() -> None:
+    with pytest.raises(SystemExit):
+        bench.parse_args(["--runs", "0"])
+    with pytest.raises(ValueError, match="whole number"):
+        bench.filter_sets_from_args(["zone=Astoria"])

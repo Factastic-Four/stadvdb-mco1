@@ -9,6 +9,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from mco1.api.filters import router as filters_router
 from mco1.api.health import router as health_router
+from mco1.api.report_routes import router as reports_router
 from mco1.config import Settings
 from mco1.db import create_database_pool
 
@@ -40,6 +41,7 @@ def create_app(
     )
     application.include_router(health_router)
     application.include_router(filters_router)
+    application.include_router(reports_router)
 
     web_dist = Path(__file__).resolve().parents[3] / "web" / "dist"
     if web_dist.is_dir():

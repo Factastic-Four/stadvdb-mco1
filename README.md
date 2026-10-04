@@ -54,7 +54,7 @@ A course project for STADVDB (Section S40A). The goal:
 | `schema/`  | SQL for the warehouse (dimensions, fact table, indexes)          |
 | `src/mco1/`| The Python package (`db.py` is shared by API and ETL)            |
 | `src/mco1/api/` | FastAPI backend (`main.py` routes)                          |
-| `src/mco1/etl/` | ETL: staging, cleaning, warehouse load                      |
+| `notes/etl/`    | ETL scripts (not part of the backend package)               |
 | `web/`     | Svelte frontend (Vite dev server proxies `/api` to the backend)  |
 | `tests/`   | pytest tests                                                     |
 | `report/`  | Technical report (ACM format). PDFs are gitignored               |
@@ -78,7 +78,7 @@ readiness at <http://localhost:8000/health/db>. The liveness endpoint remains
 available when PostgreSQL is down.
 
 The warehouse schema and dimension seeds must be loaded separately before the
-`/filters/*` endpoints return options. See [Infrastructure and CI](./docs/INFRASTRUCTURE.md#5-api-contracts)
+`/api/filters/*` endpoints return options. See [Infrastructure and CI](./docs/INFRASTRUCTURE.md#5-api-contracts)
 for the tables read by the initial API. The API does not create or seed them at
 startup.
 

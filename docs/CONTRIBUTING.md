@@ -328,7 +328,7 @@ This is graded coursework with a strict academic-integrity policy, and every mem
 | `schema/`  | Numbered `.sql` files for the warehouse              | Every DB change is a file here                    |
 | `src/mco1/`     | The Python package. `db.py` is shared            | `api` and `etl` never import each other. Both import `mco1.db` |
 | `src/mco1/api/` | FastAPI routes                                   | Routes stay thin. SQL is parameterized            |
-| `src/mco1/etl/` | ETL modules                                      | Run with `uv run python -m mco1.etl`. Steps stay separate and re-runnable |
+| `notes/etl/`    | ETL scripts, outside the backend package         | Run from inside the folder: `python main.py`. Steps stay separate and re-runnable |
 | `web/`     | Svelte frontend                                      | Talks to the API through `/api` only              |
 | `tests/`   | pytest tests                                         | Mirror the module you are testing                 |
 | `report/`  | ACM-format report sources                            | Built PDFs are gitignored                         |
