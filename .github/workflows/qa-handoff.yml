@@ -160,7 +160,9 @@ jobs:
 
             return handledIssues
 
+      # A Discord outage must not stop the board card from moving below.
       - name: Ping QA on Discord
+        continue-on-error: true
         uses: actions/github-script@v7
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
