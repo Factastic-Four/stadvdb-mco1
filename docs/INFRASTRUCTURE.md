@@ -94,6 +94,30 @@ If you add a new variable, add it to `.env.example` in the same commit and to th
 - Add a dependency with `uv add <name>` (or `uv add --dev <name>`). Commit `pyproject.toml` and `uv.lock` together.
 - Run everything through `uv run ...`, so the right virtual environment (`.venv`) is used automatically.
 
+### Loading the warehouse
+
+One command builds the schema, fills the dimensions and loads the cleaned Green CSV into `warehouse.fact_trip`. It works on a fresh clone:
+
+```bash
+docker compose up -d && uv run python -m mco1.etl.load --csv data/clean
+```
+
+`--csv` is one CSV file or a folder of CSVs (default `data/clean`). `--database-url` overrides `DATABASE_URL` from `.env`. The input uses the original TLC column names, an empty field means NULL, and extra columns (such as `store_and_fwd_flag`) are ignored.
+
+What it does, in order:
+
+1. **Waits for Postgres** (up to 60 seconds), then creates the `warehouse` schema from `schema/initial-schema.sql` only if the tables do not exist. If only some tables exist, it stops and tells you to run `docker compose down -v`.
+2. **Fills the dimensions** (safe to repeat): the seeds in `schema/seed.sql` (every insert is `ON CONFLICT DO NOTHING`), and `dim_location` from `taxi_zone_lookup.csv`. The lookup is downloaded to `data/raw/` if it is missing.
+3. **Copies the CSV into a temporary table**, then checks the data contract on it. **HARD** rules stop the load with a message (rule, bad value, row count, one example row) and a non-zero exit, and nothing is loaded: required columns present, pickup and dropoff dates inside `dim_date`, every vendor, rate code, payment type, trip type and location exists in its dimension (an empty value fails), all 12 pickup months present, and `passenger_count` is a whole number (`1.0` and `2.00` pass, `1.5` fails). **SOFT** rules only warn, with a count and one example row: negative `fare_amount`, `total_amount <= 0`, distance over 100, dropoff before pickup, zero duration, negative extras or fees. The rules are one list, `CHECKS` in `src/mco1/etl/contract.py`; change a rule's level by changing `HARD` or `SOFT` on its line.
+4. **Reloads `fact_trip`** in one transaction: `TRUNCATE ... RESTART IDENTITY`, then `INSERT ... SELECT`, so running it twice gives the same count and a failed run keeps the old rows. Source values are copied as they are. The derived columns are the date keys (`yyyymmdd`), the hour keys, and `trip_duration_seconds`, which is NULL when the dropoff is before the pickup. It runs `ANALYZE` at the end.
+5. **Prints a summary:** rows in the CSV against rows in `fact_trip`, pickups per month, the pickup date range, and the time taken.
+
+Bad input exits with `ERROR: ...` and no stack trace. A value that cannot be read gives the file line and the CSV column, for example `green_taxi.csv:5 column passenger_count: invalid input syntax for type numeric: "two".`
+
+After a real load, check it with `uv run python tests/sanity_real_data.py`. It is read-only and prints PASS, FAIL or WARN for each check. **FAIL** (exit code 1) is for structural problems: no orphan keys, rows present, not loaded from synthetic data, all 12 pickup months, pickups inside 2025, zone names present, plus a few keep-and-fix rules (no zero fare, no zero distance, Flex trips have NULL fare and distance). **WARN** is for the soft data rules (negative fare, `total_amount <= 0`, distance over 100, dropoff before pickup, zero duration, negative extras): it prints the count and one example row but never changes the exit code.
+
+**Synthetic data (volume testing only).** `uv run python tests/make_synthetic_csv.py --rows 530000 --out data/synthetic` writes a fake CSV plus a `.synthetic` marker file next to it. Loading it works the same, but the summary says `SYNTHETIC DATA`, the table is labelled with a comment, and `tests/bench.py` refuses to run until you reload the real CSV. Reference load time on a laptop: 530,000 rows in about 27 seconds. Most of that is the 10 foreign key checks per row during the insert.
+
 ## 5. API Contracts
 
 Start the API with:
@@ -143,7 +167,8 @@ The filter API reads these interfaces from `schema/schema.sql`:
 - `warehouse.dim_rate_code(rate_code_key, rate_code_name)`
 - `warehouse.dim_trip_type(trip_type_key, trip_type_name)`
 
-The schema and dimension seeds must be loaded separately; the API never creates
+The schema and dimension seeds are loaded by the ETL (see
+[Loading the warehouse](#loading-the-warehouse)); the API never creates
 or seeds tables at startup. Until then, filter requests return HTTP 503 with
 `{"detail":"Required warehouse dimension tables are unavailable."}`. Other
 database failures return HTTP 503 with `{"detail":"Database is unavailable."}`.
@@ -161,6 +186,8 @@ developer database.
 
 The report tests (`tests/test_report_*.py`, `tests/test_reports_api.py`, `tests/test_bench.py`; they use the query template as report `example`) need PostgreSQL. They create a throwaway database named `mco1_test_<random>` on the server in `DATABASE_URL`, load the schema, the seeds and `tests/fixtures/sample_trips.sql` into it, and drop it at the end. The dev database is never written to. If `DATABASE_URL` is unset or the server is unreachable, these tests are skipped.
 
+The loader tests (`tests/test_etl_load.py`, `tests/test_sanity_real_data.py`) work the same way but start from an **empty** throwaway database (`mco1_etl_test_<random>`), so they also test that the loader builds the schema. They use tiny hand-made CSVs from `tests/tiny_csv.py` and a 5-row zone file, so nothing is downloaded.
+
 ### Benchmarking the reports
 
 ```bash
@@ -169,7 +196,7 @@ uv run python tests/bench.py --label after-index --runs 10
 uv run python tests/bench.py --label manhattan --filter borough=Manhattan --filter payment_type=1
 ```
 
-`tests/bench.py` times every registered report at every level, using the same query functions as the API (no HTTP), so it measures the database work. For each report, level and filter set it does one warm-up run that is not recorded, then `--runs` recorded runs. With no `--filter` it times each level twice: with no filter, and with `borough=Manhattan;payment_type=1`. Reports registered without a query are skipped with a message. With no reports registered, it times nothing. No statement timeout is applied, so slow queries on the full data still get a real time.
+`tests/bench.py` times every registered report at every level, using the same query functions as the API (no HTTP), so it measures the database work. For each report, level and filter set it does one warm-up run that is not recorded, then `--runs` recorded runs. With no `--filter` it times each level twice: with no filter, and with `borough=Manhattan;payment_type=1`. Reports registered without a query are skipped with a message. It refuses to run, and writes nothing, if `fact_trip` was loaded from synthetic data. With no reports registered, it times nothing. No statement timeout is applied, so slow queries on the full data still get a real time.
 
 It writes two files to `notes/bench/` (change with `--out-dir`), named `<label>-<YYYYMMDD-HHMMSS>`:
 

@@ -3,7 +3,10 @@ import json
 from pathlib import Path
 
 import bench
+import psycopg
 import pytest
+
+from mco1.etl.fact import SYNTHETIC_LABEL
 
 # The app has no reports yet, so these tests time the query template, registered
 # as report "example" by the example_report fixture. It has 2 levels, each timed
@@ -100,3 +103,18 @@ def test_given_bad_runs_or_filter_when_parsing_then_error() -> None:
         bench.parse_args(["--runs", "0"])
     with pytest.raises(ValueError, match="whole number"):
         bench.filter_sets_from_args(["zone=Astoria"])
+
+
+def test_given_synthetic_fact_table_when_benchmarking_then_refuses_and_writes_nothing(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    label_table = f"COMMENT ON TABLE warehouse.fact_trip IS '{SYNTHETIC_LABEL}'"
+    with psycopg.connect(sample_database_url, autocommit=True) as conn:
+        conn.execute(label_table)
+        try:
+            with pytest.raises(SystemExit, match="SYNTHETIC"):
+                run_bench(sample_database_url, tmp_path, "--runs", "1")
+        finally:
+            conn.execute("COMMENT ON TABLE warehouse.fact_trip IS NULL")
+
+    assert list(tmp_path.iterdir()) == []

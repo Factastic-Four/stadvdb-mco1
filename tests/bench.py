@@ -35,6 +35,7 @@ from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
 from mco1.api import reports
+from mco1.etl.fact import SYNTHETIC_LABEL
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT_DIR = ROOT / "notes" / "bench"
@@ -260,6 +261,18 @@ def write_metadata(path: Path, metadata: dict) -> None:
     path.write_text(json.dumps(metadata, indent=2, default=str) + "\n")
 
 
+async def refuse_synthetic_data(connection) -> None:
+    """Timings from fake data must never reach notes/bench/."""
+    cursor = await connection.execute(
+        "SELECT obj_description('warehouse.fact_trip'::regclass, 'pg_class') AS label"
+    )
+    if (await cursor.fetchone())["label"] == SYNTHETIC_LABEL:
+        raise SystemExit(
+            "Refusing to benchmark: fact_trip was loaded from SYNTHETIC data. "
+            "Reload the real CSV first (uv run python -m mco1.etl.load --csv ...)."
+        )
+
+
 async def run_bench(args: argparse.Namespace) -> tuple[Path, Path]:
     database_url = args.database_url or os.environ["DATABASE_URL"]
     filter_sets = filter_sets_from_args(args.filter)
@@ -267,6 +280,7 @@ async def run_bench(args: argparse.Namespace) -> tuple[Path, Path]:
     async with await psycopg.AsyncConnection.connect(
         database_url, autocommit=True, row_factory=dict_row
     ) as connection:
+        await refuse_synthetic_data(connection)
         rows, skipped, failures = await bench_all(connection, args.runs, filter_sets)
         extra = {
             "filter_sets": [format_filters(f) for f in filter_sets],

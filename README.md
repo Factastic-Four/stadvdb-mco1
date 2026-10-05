@@ -70,6 +70,7 @@ cp .env.example .env
 # Replace every your_* placeholder in .env with local development values.
 docker compose up -d
 uv sync
+uv run python -m mco1.etl.load --csv data/clean   # build the schema and load the warehouse
 uv run uvicorn mco1.api.main:app --reload
 ```
 
@@ -77,10 +78,11 @@ Check application liveness at <http://localhost:8000/health>. Check database
 readiness at <http://localhost:8000/health/db>. The liveness endpoint remains
 available when PostgreSQL is down.
 
-The warehouse schema and dimension seeds must be loaded separately before the
-`/api/filters/*` endpoints return options. See [Infrastructure and CI](./docs/INFRASTRUCTURE.md#5-api-contracts)
-for the tables read by the initial API. The API does not create or seed them at
-startup.
+The loader creates the warehouse schema, fills the dimensions and loads the
+cleaned Green CSV. The `/api/filters/*` endpoints return options only after it
+has run. See [Loading the warehouse](./docs/INFRASTRUCTURE.md#loading-the-warehouse)
+for what it checks and which defaults it uses. The API does not create or seed
+tables at startup.
 
 In a second terminal, for the frontend:
 
@@ -88,7 +90,7 @@ In a second terminal, for the frontend:
 cd web && bun install && bun run dev
 ```
 
-Download the data into `data/` (it is gitignored, so every teammate downloads their own copy). The database container sees that folder read-only at `/data`.
+Put the cleaned Green CSV (`green_taxi.csv`, or a folder of CSVs) in `data/clean/`. `data/` is gitignored, so every teammate has their own copy. The loader downloads the zone lookup to `data/raw/` by itself. The database container sees `data/` read-only at `/data`.
 
 ## Commands Reference
 
@@ -101,6 +103,8 @@ Download the data into `data/` (it is gitignored, so every teammate downloads th
 | `uv run ruff check .`                      | Lint                                     |
 | `uv run ruff format .`                     | Format                                   |
 | `uv run pytest`                            | Run tests                                |
+| `uv run python -m mco1.etl.load --csv data/clean` | Load the cleaned CSV into the warehouse (re-runnable) |
+| `uv run python tests/sanity_real_data.py`  | Read-only PASS/FAIL checks on the loaded data |
 | `cd web && bun install`                    | Install frontend dependencies            |
 | `cd web && bun run dev`                    | Start the Vite dev server                |
 | `cd web && bun run check`                  | Type check Svelte and TypeScript         |

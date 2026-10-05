@@ -99,3 +99,44 @@ def example_report(monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setitem(reports.REPORTS, "example", entry)
     monkeypatch.setitem(mock_data.MOCK_ROWS, "example", EXAMPLE_MOCK_ROWS)
     return "example"
+
+
+ZONES_CSV = (
+    '"LocationID","Borough","Zone","service_zone"\n'
+    '1,"EWR","Newark Airport","EWR"\n'
+    '74,"Manhattan","East Harlem North","Boro Zone"\n'
+    '75,"Manhattan","East Harlem South","Boro Zone"\n'
+    '264,"Unknown","N/A","N/A"\n'
+    '265,"N/A","Outside of NYC","N/A"\n'
+)
+
+
+@pytest.fixture
+def etl_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
+    """An EMPTY throwaway database (the loader builds the schema itself).
+
+    The zone lookup is a 5-row file in tmp_path, so tests never download anything.
+    """
+    from mco1.etl import schema
+
+    zones = tmp_path / "taxi_zone_lookup.csv"
+    zones.write_text(ZONES_CSV)
+    monkeypatch.setattr(schema, "ZONE_FILE", zones)
+
+    load_dotenv()
+    server_url = os.getenv("DATABASE_URL")
+    if server_url is None:
+        pytest.skip("DATABASE_URL is not set")
+    try:
+        server = psycopg.connect(server_url, autocommit=True, connect_timeout=3)
+    except psycopg.OperationalError:
+        pytest.skip("PostgreSQL is not reachable")
+
+    name = f"mco1_etl_test_{uuid.uuid4().hex[:8]}"
+    with server:
+        server.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        try:
+            yield make_conninfo(server_url, dbname=name)
+        finally:
+            drop = sql.SQL("DROP DATABASE {} WITH (FORCE)")
+            server.execute(drop.format(sql.Identifier(name)))
