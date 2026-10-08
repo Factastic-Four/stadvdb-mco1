@@ -6,7 +6,7 @@ config = {
     "extract": False,
     "export": True,
     "green": True,
-    "yellow": False,
+    "yellow": True,
 }
 
 if __name__ == "__main__":

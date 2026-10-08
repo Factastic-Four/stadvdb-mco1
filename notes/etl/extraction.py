@@ -1,34 +1,34 @@
 import os
-
+from pathlib import Path
 import requests
 
-data_dir = ["test", "./test/green", "./test/yellow"]
+data_dir = ["data", "data/green", "data/yellow"]
 green_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2025-"
 yellow_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-"
-
+base_dir = Path(__file__).resolve().parent
 
 # create directory for data
 def extract_taxi():
-    for i in data_dir:
-        try:
-            os.mkdir(i)
-            print(f"Directory '{i}' created successfully.")
-        except FileExistsError:
-            print(f"Directory '{i}' already exists.")
-        except PermissionError:
-            print(f"Permission denied: Unable to create '{i}'.")
-        except Exception as e:
-            print(f"An error occurred: {e}")
+    for relative_path in data_dir:
+        dir_path = base_dir / relative_path
+        os.makedirs(dir_path, exist_ok=True)
+        print(f"Directory ready: '{dir_path}'")
 
     for j in range(1, 3):
+        color_name = "green" if j == 1 else "yellow"
+        base_url = green_base if j == 1 else yellow_base
+
         for i in range(1, 13):
-            color = "/green" if j == 1 else "/yellow"
-            url = (green_base if j == 1 else yellow_base) + f"{i:0>2}" + ".parquet"
             # request for file
+            month_str = f"{i:02d}"
+            url = f"{base_url}{month_str}.parquet"
             response = requests.get(url)
             print("Downloading from", url)
-            fp = data_dir[j] + color + f"{i:0>2}" + ".parquet"
 
+            # target file path
+            filename = f"{color_name}{month_str}.parquet"
+            fp = base_dir / data_dir[j] / filename
+            
             # save to filepath
             if response.status_code == 200:
                 with open(fp, "wb") as file:
