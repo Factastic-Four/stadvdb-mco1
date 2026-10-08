@@ -16,7 +16,46 @@ def concat_and_export(data: list[pd.DataFrame], name, rows=12):
     os.makedirs("loaded", exist_ok=True)
     result.to_csv(data, index=False)
     print(f"Exporting {data} done")
+    
+import pandas as pd
 
+def denom_and_export(name):
+    filename = f"{name}.csv"
+    data = path / "loaded" / filename
+
+    zone_df = pd.read_csv(path / "data" / "taxi_zone_lookup.csv")
+    taxi_df = pd.read_csv(data)
+    print(f"\nConverting {data} data...")
+
+    pu_zones = zone_df.rename(columns={
+        "LocationID": "PULocationID",
+        "Borough": "PUBorough",
+        "Zone": "PUZone",
+        "service_zone": "PUservice_zone",
+    })
+    do_zones = zone_df.rename(columns={
+        "LocationID": "DOLocationID",
+        "Borough": "DOBorough",
+        "Zone": "DOZone",
+        "service_zone": "DOservice_zone",
+    })
+
+    denorm_df = (
+        taxi_df
+        .merge(pu_zones, on="PULocationID", how="inner")
+        .merge(do_zones, on="DOLocationID", how="inner")
+    )
+
+    dropped = len(taxi_df) - len(denorm_df)
+    if dropped:
+        print(f"Dropped {dropped:,} rows with no matching zone")
+
+    out_path = path / "loaded" / f"denom_{name}.csv"
+    denorm_df.to_csv(out_path, index=False)
+    print(f"Exported {len(denorm_df):,} rows to {out_path}\n")
+
+    return denorm_df
+    
 
 def clean_yellow(df):
     # rename column for airport_fee

@@ -5,6 +5,7 @@ import requests
 data_dir = ["data", "data/green", "data/yellow"]
 green_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2025-"
 yellow_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-"
+zone_url = "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
 base_dir = Path(__file__).resolve().parent
 
 # create directory for data
@@ -13,7 +14,7 @@ def extract_taxi():
         dir_path = base_dir / relative_path
         os.makedirs(dir_path, exist_ok=True)
         print(f"Directory ready: '{dir_path}'")
-
+        
     for j in range(1, 3):
         color_name = "green" if j == 1 else "yellow"
         base_url = green_base if j == 1 else yellow_base
@@ -36,3 +37,27 @@ def extract_taxi():
                 print("Successfully Saved", fp)
             else:
                 print("Failed Saving", fp)
+
+def extract_zone():
+    for relative_path in data_dir:
+        dir_path = base_dir / relative_path
+        os.makedirs(dir_path, exist_ok=True)
+        print(f"Directory ready: '{dir_path}'")
+        
+    # request for file
+    response = requests.get(zone_url)
+    print("Downloading taxi zone...")
+    
+    # target file path
+    filename = f"taxi_zone_lookup.csv"
+    fp = base_dir / "data" / filename
+    
+     # save to filepath
+    if response.status_code == 200:
+        with open(fp, "wb") as file:
+            file.write(response.content)
+        print("Successfully Saved", fp)
+    else:
+        print("Failed Saving", fp)
+    
+    
