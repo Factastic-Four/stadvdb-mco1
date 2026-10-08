@@ -15,6 +15,8 @@ web/dist/
 # Data (keep the folder)
 data/*
 !data/.gitkeep
+*data*
+*loaded*
 
 # Report
 report/*.pdf
