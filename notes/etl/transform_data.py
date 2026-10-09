@@ -185,9 +185,9 @@ def clean_green(df):
 
     # create reference set from meter trips
     meter_trips = df_clean[
-        (df['payment_type'] != 0) &
-        (df['payment_type'].notna()) &
-        (df['congestion_surcharge'] >= 0)
+        (df_clean['payment_type'] != 0) &
+        (df_clean['payment_type'].notna()) &
+        (df_clean['congestion_surcharge'] >= 0)
     ]
 
     # build lookup for congestion_surcharge per (PU, DO) pair
@@ -198,7 +198,7 @@ def clean_green(df):
     )
 
     # imputation mask
-    flex_mask = (df_clean['payment_type'] == 0) | (df['payment_type'].isna())
+    flex_mask = (df_clean['payment_type'] == 0) | (df_clean['payment_type'].isna())
 
     # impute congestion surcharge
     df_clean.loc[flex_mask & df_clean['congestion_surcharge'].isna(), 'congestion_surcharge'] = (
