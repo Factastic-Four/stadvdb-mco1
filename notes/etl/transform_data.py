@@ -3,14 +3,14 @@ from os.path import join
 from pathlib import Path
 import pandas as pd
 
-path = Path(__file__).resolve().parent
+path = Path(__file__).resolve().parent.parent.parent
 
 def concat_and_export(data: list[pd.DataFrame], name, rows=12):
     # months from feb to dec
     result = pd.concat(data)
 
     filename = f"{name}.csv"
-    data = path / "loaded" / filename
+    data = path / "load" / filename
 
     print(f"\nExporting {data} data...")
     os.makedirs("loaded", exist_ok=True)
@@ -21,7 +21,7 @@ import pandas as pd
 
 def denom_and_export(name):
     filename = f"{name}.csv"
-    data = path / "loaded" / filename
+    data = path / "load" / filename
 
     zone_df = pd.read_csv(path / "data" / "taxi_zone_lookup.csv")
     taxi_df = pd.read_csv(data)
@@ -79,8 +79,10 @@ def clean_yellow(df):
 
     # typecasting
     df = df.astype({
-        'passenger_count': 'int64',
-        'RatecodeID': 'int32',
+        'VendorID': 'string',
+        'store_and_fwd_flag': 'string',
+        'RatecodeID': 'string',
+        'passenger_count': 'int64'
     })
 
     # Create reference set from meter trips
@@ -126,10 +128,44 @@ def clean_yellow(df):
     df = df.query("passenger_count > 0")
 
     target_cols = ['fare_amount', 'extra', 'mta_tax', 'tip_amount',
-               'tolls_amount', 'improvement_surcharge', 'congestion_surcharge',
-               'airport_fee', 'cbd_congestion_fee']
+                'tolls_amount', 'improvement_surcharge', 'congestion_surcharge',
+                'airport_fee', 'cbd_congestion_fee']
 
     df['new_total_amount'] = df[target_cols].sum(axis=1)
+
+    # convert payment_type to string
+    df["payment_type"] = df["payment_type"].astype("string")
+
+    # map VendorID, RatecodeID, payment_type
+    d = {
+        "1": "Creative Mobile Technologies, LLC",
+        "2": "Curb Mobility, LLC",
+        "6": "Myle Technologies Inc",
+        "7": "Helix"
+    }
+    df["VendorID"] = df["VendorID"].replace(d)
+
+    d = {
+        "1": "Standard rate",
+        "2": "JFK",
+        "3": "Newark",
+        "4": "Nassau or Westchester",
+        "5": "Negotiated fare",
+        "6": "Group ride",
+        "99": "Null/unknown"
+    }
+    df["RatecodeID"] = df["RatecodeID"].replace(d)
+
+    d = {
+        "0": "Flex Fare trip",
+        "1": "Credit card",
+        "2": "Cash",
+        "3": "No charge",
+        "4": "Dispute",
+        "5": "Unknown",
+        "6": "Voided trip"
+    }
+    df["payment_type"] = df["payment_type"].replace(d)
 
     return df
 
@@ -178,10 +214,12 @@ def clean_green(df):
     df_clean["payment_type"] = df_clean["payment_type"].fillna(5)
 
     # type cast wrong data types
-    df_clean["RatecodeID"] = df_clean["RatecodeID"].astype("int32")
+    df_clean["VendorID"] = df_clean["VendorID"].astype("string")
+    df_clean["store_and_fwd_flag"] = df_clean["store_and_fwd_flag"].astype("string")
+    df_clean["RatecodeID"] = df_clean["RatecodeID"].astype("string")
     df_clean["passenger_count"] = df_clean["passenger_count"].astype("int32")
     df_clean["payment_type"] = df_clean["payment_type"].astype("int32")
-    df_clean["trip_type"] = df_clean["trip_type"].astype("Int32")
+    df_clean["trip_type"] = df_clean["trip_type"].astype("string")
 
     # create reference set from meter trips
     meter_trips = df_clean[
@@ -212,10 +250,52 @@ def clean_green(df):
     df_clean = df_clean.dropna(subset=["cbd_congestion_fee"])
 
     target_cols = ['fare_amount', 'extra', 'mta_tax', 'tip_amount',
-                   'tolls_amount', 'improvement_surcharge', 'congestion_surcharge',
-                   'cbd_congestion_fee']
-    
+                    'tolls_amount', 'improvement_surcharge', 'congestion_surcharge',
+                    'cbd_congestion_fee']
+
     df_clean['new_total_amount'] = df_clean[target_cols].sum(axis=1)
+
+    # convert payment_type to string
+    df_clean["payment_type"] = df_clean["payment_type"].astype("string")
+
+    # map VendorID, RatecodeID, payment_type, trip_type values to their string counter parts
+    d = {
+        "1": "Creative Mobile Technologies, LLC",
+        "2": "Curb Mobility, LLC",
+        "6": "Myle Technologies Inc"
+    }
+    df_clean["VendorID"] = df_clean["VendorID"].replace(d)
+
+    d = {
+        "1": "Standard rate",
+        "2": "JFK",
+        "3": "Newark",
+        "4": "Nassau or Westchester",
+        "5": "Negotiated fare",
+        "6": "Group ride",
+        "99": "Null/unknown"
+    }
+    df_clean["RatecodeID"] = df_clean["RatecodeID"].replace(d)
+
+    d = {
+        "0": "Flex Fare trip",
+        "1": "Credit card",
+        "2": "Cash",
+        "3": "No charge",
+        "4": "Dispute",
+        "5": "Unknown",
+        "6": "Voided trip"
+    }
+    df_clean["payment_type"] = df_clean["payment_type"].replace(d)
+
+    d = {
+        "1": "Street-hail",
+        "2": "Dispatch"
+    }
+    df_clean["trip_type"] = df_clean["trip_type"].replace(d)
+
+    # imputate trip_type's null values with mode value
+    df_clean["trip_type"] = df_clean["trip_type"].fillna(df_clean["trip_type"].mode()[0])
 
     return df_clean
 
