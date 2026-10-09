@@ -6,7 +6,7 @@ data_dir = ["data", "data/green", "data/yellow"]
 green_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/green_tripdata_2025-"
 yellow_base = "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2025-"
 zone_url = "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv"
-base_dir = Path(__file__).resolve().parent
+base_dir = Path(__file__).resolve().parent.parent.parent
 
 # create directory for data
 def extract_taxi():
