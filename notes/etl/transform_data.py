@@ -65,6 +65,7 @@ def clean_yellow(df):
 
     # filter out
     df = df[df["tpep_pickup_datetime"] < df["tpep_dropoff_datetime"]]
+    df = df[df['tpep_pickup_datetime'].dt.year == 2025]
 
     # Drop complementary duplicates
     df.drop_duplicates(subset=['tpep_pickup_datetime', 'tpep_dropoff_datetime'], keep=False, inplace=True)
@@ -227,6 +228,8 @@ def clean_green(df):
         (df_clean['payment_type'].notna()) &
         (df_clean['congestion_surcharge'] >= 0)
     ]
+    
+    df_clean = df_clean[df_clean['tpep_pickup_datetime'].dt.year == 2025]
 
     # build lookup for congestion_surcharge per (PU, DO) pair
     congestion_lookup = (
