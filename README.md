@@ -54,7 +54,7 @@ A course project for STADVDB (Section S40A). The goal:
 | `schema/`  | SQL for the warehouse (dimensions, fact table, indexes)          |
 | `src/mco1/`| The Python package (`db.py` is shared by API and ETL)            |
 | `src/mco1/api/` | FastAPI backend (`main.py` routes)                          |
-| `notes/etl/`    | Standalone ETL program (not the notebook, not the backend) |
+| `scripts/etl/`  | Download and cleaning scripts (standalone, run from inside the folder) |
 | `web/`     | Svelte frontend (Vite dev server proxies `/api` to the backend)  |
 | `tests/`   | pytest tests                                                     |
 | `report/`  | Technical report (ACM format). PDFs are gitignored               |
@@ -66,13 +66,23 @@ A course project for STADVDB (Section S40A). The goal:
 **Prerequisites:** [Git](https://git-scm.com/), [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh/). Windows users: use PowerShell and follow [Windows Setup](./docs/CONTRIBUTING.md#211-windows-setup). New here? The full step-by-step guide is in [CONTRIBUTING.md](./docs/CONTRIBUTING.md#2-getting-started-new-teammate).
 
 ```bash
-cp .env.example .env
-# Replace every your_* placeholder in .env with local development values.
-docker compose up -d
 uv sync
-uv run python -m mco1.etl.load --csv data/clean   # build the schema and load the warehouse
+uv run python -m mco1.setup          # quick: green taxis only, a few minutes
 uv run uvicorn mco1.api.main:app --reload
 ```
+
+That is the whole setup, the same in PowerShell, macOS and Linux. Docker Desktop must be running first. `mco1.setup` does this, one line per step:
+
+0. Creates `.env` from `.env.example` with local defaults if you have none.
+1. Checks Docker is running.
+2. Starts the database and waits until it is healthy.
+3. Builds the cleaned CSVs in `data/clean/` if there are none: it downloads the 2025 TLC files and cleans them with the pipeline in `scripts/etl/` (or unzips `.csv.gz` files you were given).
+4. Loads the warehouse.
+5. Prints the `fact_trip` row count and `Setup OK`.
+
+**Quick or full.** The default is quick: Green only, about 530,000 trips, a few minutes in total. Use `uv run python -m mco1.setup --full` for Green and Yellow together (about 20.8 million trips). A full setup downloads about 1 GB, loads in 5 to 8 minutes, and the Yellow cleaning holds a whole year in memory, so it wants a computer with plenty of RAM. Use quick for frontend and report-SQL work, and full for benchmarks and the final numbers.
+
+It is safe to run again: the load replaces the rows, it never adds to them. If you run quick after full, the warehouse goes back to Green only.
 
 Check application liveness at <http://localhost:8000/health>. Check database
 readiness at <http://localhost:8000/health/db>. The liveness endpoint remains
@@ -90,7 +100,7 @@ In a second terminal, for the frontend:
 cd web && bun install && bun run dev
 ```
 
-Put the cleaned Green CSV (`green_taxi.csv`, or a folder of CSVs) in `data/clean/`. `data/` is gitignored, so every teammate has their own copy. The loader downloads the zone lookup to `data/raw/` by itself. The database container sees `data/` read-only at `/data`.
+`data/` is gitignored, so every teammate builds their own copy (setup does it). To use CSVs you were given instead, put `green_taxi.csv` or `green_taxi.csv.gz` (and `yellow_taxi.csv`) in `data/clean/` before running setup. The loader downloads the zone lookup to `data/raw/` by itself. The database container sees `data/` read-only at `/data`.
 
 ## Commands Reference
 
@@ -103,6 +113,7 @@ Put the cleaned Green CSV (`green_taxi.csv`, or a folder of CSVs) in `data/clean
 | `uv run ruff check .`                      | Lint                                     |
 | `uv run ruff format .`                     | Format                                   |
 | `uv run pytest`                            | Run tests                                |
+| `uv run python -m mco1.setup`              | Fresh clone to a loaded warehouse (Docker, unzip, load) |
 | `uv run python -m mco1.etl.load --csv data/clean` | Load the cleaned CSV into the warehouse (re-runnable) |
 | `uv run python tests/sanity_real_data.py`  | Read-only PASS/FAIL checks on the loaded data |
 | `cd web && bun install`                    | Install frontend dependencies            |

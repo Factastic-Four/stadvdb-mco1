@@ -3,11 +3,14 @@
     uv run python tests/sanity_real_data.py
 
 Every check is a query that counts offending rows, so PASS means 0. It writes
-nothing. The business rules come from CLAUDE.md section 4.
+nothing.
 
-FAIL checks are structural (orphan keys, empty table, ...) and make the exit code 1.
-WARN checks are the soft data rules: they print a count and one example row but
-never change the exit code.
+FAIL checks are structural (orphan keys, empty table, ...) and things the E and T
+cleaning in scripts/etl/transform_data.py guarantees (for example: no NULL
+passenger_count, yellow fares above 0). They make the exit code 1: a FAIL means the
+warehouse no longer matches what that cleaning produces. WARN checks are data
+oddities the cleaning lets through (for example zero distances): they print a
+count and one example row but never change the exit code.
 """
 
 import argparse
@@ -41,7 +44,8 @@ EXTRAS = [
     "congestion_surcharge",
     "cbd_congestion_fee",
 ]
-FLEX = "payment_type_key = 0"
+YELLOW = "taxi_type_key = 1"
+GREEN = "taxi_type_key = 2"
 FAIL = "FAIL"
 WARN = "WARN"
 
@@ -97,21 +101,35 @@ CHECKS = [
         "WHERE l.location_key <> -1 AND coalesce(l.zone, '') = ''",
     ),
     must_be_zero("no trip with total_amount NULL", count_where("total_amount IS NULL")),
-    must_be_zero("no zero fare_amount", count_where("fare_amount = 0")),
+    # What the E and T cleaning guarantees (see clean_green / clean_yellow).
+    must_be_zero("no NULL passenger_count", count_where("passenger_count IS NULL")),
+    must_be_zero("green: passenger_count above 0", count_where(f"{GREEN} AND passenger_count <= 0")),
+    must_be_zero("total_amount above 0", count_where("total_amount <= 0")),
     must_be_zero(
-        "no zero or negative trip_distance", count_where("trip_distance <= 0")
+        "no NULL congestion_surcharge", count_where("congestion_surcharge IS NULL")
     ),
     must_be_zero(
-        "Flex Fare trips have NULL fare_amount",
-        count_where(f"{FLEX} AND fare_amount IS NOT NULL"),
+        "no NULL cbd_congestion_fee", count_where("cbd_congestion_fee IS NULL")
+    ),
+    must_be_zero("no missing rate code (-1)", count_where("rate_code_key = -1")),
+    must_be_zero(
+        "yellow: fare_amount above 0",
+        count_where(f"{YELLOW} AND (fare_amount IS NULL OR fare_amount <= 0)"),
+    ),
+    must_be_zero("yellow: extra above 0", count_where(f"{YELLOW} AND extra <= 0")),
+    must_be_zero(
+        "yellow: dropoff after pickup",
+        count_where(
+            f"{YELLOW} AND (trip_duration_seconds IS NULL OR trip_duration_seconds <= 0)"
+        ),
     ),
     must_be_zero(
-        "Flex Fare trips have NULL trip_distance",
-        count_where(f"{FLEX} AND trip_distance IS NOT NULL"),
+        "yellow: airport_fee filled", count_where(f"{YELLOW} AND airport_fee IS NULL")
     ),
     # The soft data rules: the loader only warns about them, so we only warn too.
     warn_when("negative fare_amount", "fare_amount < 0"),
-    warn_when("total_amount <= 0", "total_amount <= 0"),
+    warn_when("zero fare_amount", "fare_amount = 0"),
+    warn_when("zero trip_distance (reports must filter these)", "trip_distance = 0"),
     warn_when("trip_distance over 100 miles", "trip_distance > 100"),
     warn_when("dropoff before pickup (duration NULL)", "trip_duration_seconds IS NULL"),
     warn_when("zero-duration trip", "trip_duration_seconds = 0"),
@@ -121,7 +139,7 @@ CHECKS = [
 INFO_QUERIES = [
     ("rows", f"SELECT count(*) FROM {FACT}"),
     ("NULL passenger_count", count_where("passenger_count IS NULL")),
-    ("NULL fare_amount (Flex)", count_where("fare_amount IS NULL")),
+    ("NULL fare_amount", count_where("fare_amount IS NULL")),
     ("NULL trip_distance", count_where("trip_distance IS NULL")),
     ("pickup in 'Not recorded' zone", count_where("pickup_location_key = -1")),
 ]

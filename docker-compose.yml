@@ -2,6 +2,13 @@ services:
   db:
     image: postgres:16
     container_name: mco1-db
+    # Bulk-load settings: fewer checkpoints and more memory for the 20 million row load.
+    command: >
+      postgres
+      -c shared_buffers=256MB
+      -c maintenance_work_mem=256MB
+      -c max_wal_size=4GB
+      -c checkpoint_timeout=15min
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}

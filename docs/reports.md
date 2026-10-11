@@ -8,6 +8,7 @@ These apply to every report.
 
 - **Revenue is `SUM(total_amount)`**, never `fare_amount`. Flex trips have a NULL fare, so a fare-based sum would leave them out.
 - **Revenue means `total_amount`**: the gross amount charged (fare + tips + taxes + fees).
+- **Two totals are stored.** `total_amount` is the amount as charged in the TLC file. `new_total_amount` is the sum rebuilt by the E and T cleaning from the fee columns that exist (it adds the imputed surcharges and fees), and it is NULL if a file had no such column. Over the real 2025 data they differ on 10.5% of green and 33.5% of yellow trips, with `new_total_amount` higher by 0.8% (green) and 3.45% (yellow) overall. Reports use `total_amount` unless a report's section says otherwise, and a report that uses `new_total_amount` must say so in its description.
 - **Averages skip NULLs.** `AVG()` ignores NULL values, so a trip with no fare or no valid tip % does not count in that average. It still counts in `trips`.
 - **Tip %** is `100 * SUM(tip_amount) / SUM(total_amount - tip_amount)` per group, which is the tip as a share of the pre-tip total. It is a ratio of sums, not an average of per-trip percentages. If the denominator is 0 or NULL the value is NULL, not an error.
 - **Tip % and cash or Flex trips.** Cash and Flex trips have tip 0 in the data, and their amounts are included in the denominator. This pulls the overall tip % down. For a real tip rate, filter `payment_type` to credit card.

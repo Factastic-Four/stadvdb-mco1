@@ -6,7 +6,7 @@ CHECKS, so changing a rule's level means changing HARD to SOFT (or back).
 
 import psycopg
 
-from mco1.etl.staging import REQUIRED_COLUMNS, STAGING_TABLE
+from mco1.etl.staging import EXAMPLE_COLUMNS, STAGING_TABLE
 
 HARD = "HARD"
 SOFT = "SOFT"
@@ -15,9 +15,7 @@ SHOW_VALUES = 5
 ROWS = f"{STAGING_TABLE} t"
 ALL_ROWS = "'(all rows)'"
 # One offending row, shown as file:line then the values in CSV column order.
-ROW_VALUES = " || ' | ' || ".join(
-    f"COALESCE(t.{c.lower()}::text, '')" for c in REQUIRED_COLUMNS
-)
+ROW_VALUES = " || ' | ' || ".join(f"COALESCE(t.{c}::text, '')" for c in EXAMPLE_COLUMNS)
 EXAMPLE_ROW = f"min(t.src_file || ':' || t.src_line || '  ' || {ROW_VALUES})"
 EXTRA_COLUMNS = [
     "extra",
@@ -60,7 +58,7 @@ def pickup_dropoff_in_dim_date(column):
 
 
 def every_pickup_month_present():
-    month = "extract(month FROM x.lpep_pickup_datetime)"
+    month = "extract(month FROM x.pickup_datetime)"
     seen = f"SELECT 1 FROM {STAGING_TABLE} x WHERE {month} = m.v"
     return check(
         "all 12 pickup months present",
@@ -84,10 +82,11 @@ CHECKS = [
         "payment_type", "t.payment_type", "dim_payment_type", "payment_type_key"
     ),
     in_dimension("trip_type", "t.trip_type", "dim_trip_type", "trip_type_key"),
+    in_dimension("taxi_type", "t.taxi_type", "dim_taxi_type", "taxi_type_key"),
     in_dimension("PULocationID", "t.pulocationid", "dim_location", "location_key"),
     in_dimension("DOLocationID", "t.dolocationid", "dim_location", "location_key"),
-    pickup_dropoff_in_dim_date("lpep_pickup_datetime"),
-    pickup_dropoff_in_dim_date("lpep_dropoff_datetime"),
+    pickup_dropoff_in_dim_date("pickup_datetime"),
+    pickup_dropoff_in_dim_date("dropoff_datetime"),
     every_pickup_month_present(),
     check(
         "passenger_count is a whole number",
@@ -98,8 +97,8 @@ CHECKS = [
     soft("fare_amount < 0", "t.fare_amount < 0"),
     soft("total_amount <= 0", "t.total_amount <= 0"),
     soft("trip_distance > 100", "t.trip_distance > 100"),
-    soft("dropoff before pickup", "t.lpep_dropoff_datetime < t.lpep_pickup_datetime"),
-    soft("zero duration", "t.lpep_dropoff_datetime = t.lpep_pickup_datetime"),
+    soft("dropoff before pickup", "t.dropoff_datetime < t.pickup_datetime"),
+    soft("zero duration", "t.dropoff_datetime = t.pickup_datetime"),
     soft("negative extras", " OR ".join(f"t.{c} < 0" for c in EXTRA_COLUMNS)),
 ]
 
@@ -120,7 +119,7 @@ def print_offenders(rule: dict, offenders: list[tuple]) -> None:
 
 def run_checks(conn: psycopg.Connection) -> tuple[int, int]:
     """Run every rule on the staged rows. Returns (hard failures, soft warnings)."""
-    print(f"  (example rows show: {' | '.join(REQUIRED_COLUMNS)})")
+    print(f"  (example rows show: {' | '.join(EXAMPLE_COLUMNS)})")
     hard_failures = 0
     soft_warnings = 0
     for rule in CHECKS:

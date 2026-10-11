@@ -1,0 +1,13 @@
+[project]
+name = "mco1-etl-scripts"
+version = "0.1.0"
+description = "Download and clean the NYC TLC files (standalone, separate from the main project)"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas",
+    "pyarrow",
+    "requests",
+]
+
+[tool.uv]
+package = false

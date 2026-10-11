@@ -48,6 +48,11 @@ CREATE TABLE warehouse.dim_trip_type (
     trip_type_name  VARCHAR(20) NOT NULL
 );
 
+CREATE TABLE warehouse.dim_taxi_type (
+    taxi_type_key   SMALLINT PRIMARY KEY,      -- -1 = not recorded
+    taxi_type_name  VARCHAR(20) NOT NULL
+);
+
 CREATE TABLE warehouse.fact_trip (
     trip_key                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
@@ -61,6 +66,7 @@ CREATE TABLE warehouse.fact_trip (
     rate_code_key           SMALLINT NOT NULL REFERENCES warehouse.dim_rate_code (rate_code_key),
     payment_type_key        SMALLINT NOT NULL REFERENCES warehouse.dim_payment_type (payment_type_key),
     trip_type_key           SMALLINT NOT NULL REFERENCES warehouse.dim_trip_type (trip_type_key),
+    taxi_type_key           SMALLINT NOT NULL DEFAULT -1 REFERENCES warehouse.dim_taxi_type (taxi_type_key),
 
     passenger_count         SMALLINT,
     trip_distance           NUMERIC(10,2),
@@ -74,6 +80,8 @@ CREATE TABLE warehouse.fact_trip (
     improvement_surcharge   NUMERIC(10,2),
     congestion_surcharge    NUMERIC(10,2),
     cbd_congestion_fee      NUMERIC(10,2),
-    total_amount            NUMERIC(10,2)
+    airport_fee             NUMERIC(10,2),         -- yellow only; NULL for green
+    total_amount            NUMERIC(10,2),          -- as charged (TLC)
+    new_total_amount        NUMERIC(10,2)           -- rebuilt by the E and T cleaning; NULL if the file has none
 );
 

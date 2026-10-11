@@ -37,6 +37,12 @@ INSERT INTO warehouse.dim_trip_type VALUES
     (2,  'Dispatch')
 ON CONFLICT DO NOTHING;
 
+INSERT INTO warehouse.dim_taxi_type VALUES
+    (-1, 'Not recorded'),
+    (1,  'Yellow'),
+    (2,  'Green')
+ON CONFLICT DO NOTHING;
+
 -- real zones are loaded from taxi_zone_lookup.csv by the ETL
 INSERT INTO warehouse.dim_location VALUES (-1, 'Not recorded', 'Not recorded', 'Not recorded')
 ON CONFLICT DO NOTHING;

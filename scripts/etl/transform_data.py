@@ -10,10 +10,10 @@ def concat_and_export(data: list[pd.DataFrame], name, rows=12):
     result = pd.concat(data)
 
     filename = f"{name}.csv"
-    data = path / "load" / filename
+    data = path / "data" / "clean" / filename
 
     print(f"\nExporting {data} data...")
-    os.makedirs("loaded", exist_ok=True)
+    os.makedirs(data.parent, exist_ok=True)
     result.to_csv(data, index=False)
     print(f"Exporting {data} done")
     
@@ -21,7 +21,7 @@ import pandas as pd
 
 def denom_and_export(name):
     filename = f"{name}.csv"
-    data = path / "load" / filename
+    data = path / "data" / "clean" / filename
 
     zone_df = pd.read_csv(path / "data" / "taxi_zone_lookup.csv")
     taxi_df = pd.read_csv(data)
@@ -229,7 +229,7 @@ def clean_green(df):
         (df_clean['congestion_surcharge'] >= 0)
     ]
     
-    df_clean = df_clean[df_clean['tpep_pickup_datetime'].dt.year == 2025]
+    df_clean = df_clean[df_clean['lpep_pickup_datetime'].dt.year == 2025]
 
     # build lookup for congestion_surcharge per (PU, DO) pair
     congestion_lookup = (

@@ -28,7 +28,7 @@ build-backend = "hatchling.build"
 packages = ["src/mco1"]
 
 [tool.ruff]
-extend-exclude = ["notes"]
+extend-exclude = ["notes", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

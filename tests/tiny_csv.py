@@ -107,10 +107,36 @@ def tiny_rows(soft_violations: bool = True) -> list[dict]:
     return months + special_rows() + extra
 
 
-def write_csv(path: Path, rows: list[dict], drop_columns=()) -> Path:
-    columns = [c for c in COLUMNS if c not in drop_columns]
+def write_csv(path: Path, rows: list[dict], drop_columns=(), extra_columns=()) -> Path:
+    columns = [c for c in COLUMNS if c not in drop_columns] + list(extra_columns)
     with path.open("w", newline="") as file:
         writer = csv.DictWriter(file, columns, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)  # None is written as an empty field
+    return path
+
+
+YELLOW_RENAMES = {
+    "lpep_pickup_datetime": "tpep_pickup_datetime",
+    "lpep_dropoff_datetime": "tpep_dropoff_datetime",
+}
+AIRPORT_FEE = 1.75
+
+
+def write_yellow(path: Path, rows: list[dict], **changes) -> Path:
+    """The green rows in yellow's shape: tpep names, airport_fee, no trip_type.
+
+    Pass column=value to change that column in every row.
+    """
+    yellow = []
+    for row in rows:
+        row = {YELLOW_RENAMES.get(k, k): v for k, v in row.items()}
+        row.pop("trip_type")
+        row["airport_fee"] = AIRPORT_FEE
+        row.update(changes)
+        yellow.append(row)
+    with path.open("w", newline="") as file:
+        writer = csv.DictWriter(file, list(yellow[0]))
+        writer.writeheader()
+        writer.writerows(yellow)
     return path

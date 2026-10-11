@@ -157,22 +157,16 @@ Windows gotchas:
 git clone https://github.com/Factastic-Four/stadvdb-mco1.git
 cd stadvdb-mco1
 
-cp .env.example .env         # local settings. Never commit this file
-docker compose up -d         # starts PostgreSQL
-uv sync                      # installs Python deps into .venv
-cd web && bun install        # installs frontend deps
+uv sync                          # installs Python deps into .venv
+uv run python -m mco1.setup      # .env, database, data and warehouse in one go
+cd web && bun install            # installs frontend deps
 ```
 
-Replace every `your_*` placeholder in `.env` with local development values before starting Docker (see [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#3-environment-variables)).
+Docker Desktop must be running before `mco1.setup`. The commands are the same in PowerShell, macOS and Linux. The default is a quick setup (Green taxis only, a few minutes). Use `uv run python -m mco1.setup --full` for Green and Yellow (about 20.8 million trips); that is the one to use for benchmarks and final numbers. See the README quick setup and [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#loading-the-warehouse) for what each step does.
 
-### 2.3 Get the Data
+### 2.3 The Data
 
-The `data/` folder is gitignored, so each teammate downloads their own copy. It must contain:
-
-- **Green Taxi trip records:** one Parquet file per month for the project year, named like `green_tripdata_YYYY-MM.parquet`. Download from the [NYC TLC Trip Record Data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) page.
-- **Taxi Zone Lookup:** `taxi_zone_lookup.csv`, from the same page.
-
-Use the exact same year as the rest of the team. **Agreed year: _TBD_ (the team lead fills this in here once decided).** The database container sees the folder read-only at `/data`.
+The `data/` folder is gitignored, so each teammate builds their own copy, and `mco1.setup` does it: it downloads the 2025 TLC files and cleans them with the pipeline in `scripts/etl/` (the E and T of the ETL; the loader in `src/mco1/etl/` is the L). The cleaned CSVs land in `data/clean/`. If someone gives you ready-made CSVs (`green_taxi.csv`, `yellow_taxi.csv`, or the `.csv.gz` versions), put them in `data/clean/` before running setup and it skips the download. The database container sees the folder read-only at `/data`.
 
 ### 2.4 Verify Your Setup
 
@@ -182,7 +176,7 @@ Run each check. All of them must pass.
 | :- | :------------------ | :------------------------------------------------------------- | :----------------------------------------------- |
 | 1 | Database is healthy  | `docker inspect -f '{{.State.Health.Status}}' mco1-db`         | `healthy` (can take about 10 seconds after start) |
 | 2 | Can open psql        | `docker exec -it mco1-db psql -U YOUR_USER -d YOUR_DATABASE -c 'select 1'` | A table showing `1`; use values from `.env` |
-| 3 | Data is visible      | `docker exec mco1-db ls /data`                                 | Your Parquet files and the CSV                   |
+| 3 | Data is visible      | `docker exec mco1-db ls /data`                                 | `clean`, `green`, `raw` (and `yellow` after a full setup) |
 | 4 | API works            | `uv run uvicorn mco1.api.main:app --reload`, then open <http://localhost:8000/health> | `{"status":"ok"}` |
 | 5 | Frontend works       | `cd web && bun run dev`, then open <http://localhost:5173>     | The Vite + Svelte starter page                   |
 | 6 | Pre-flight passes    | The four commands in the [Pre-Flight Checklist](#pre-flight-checklist) | No errors                                 |
@@ -328,7 +322,7 @@ This is graded coursework with a strict academic-integrity policy, and every mem
 | `schema/`  | Numbered `.sql` files for the warehouse              | Every DB change is a file here                    |
 | `src/mco1/`     | The Python package. `db.py` is shared            | `api` and `etl` never import each other. Both import `mco1.db` |
 | `src/mco1/api/` | FastAPI routes                                   | Routes stay thin. SQL is parameterized            |
-| `notes/etl/`    | Standalone ETL program, separate from the notebook and the backend | Run from inside the folder: `python main.py`. Steps stay separate and re-runnable |
+| `scripts/etl/`  | Standalone ETL program, separate from the notebook and the backend | Run from inside the folder: `python main.py`. Steps stay separate and re-runnable |
 | `web/`     | Svelte frontend                                      | Talks to the API through `/api` only              |
 | `tests/`   | pytest tests                                         | Mirror the module you are testing                 |
 | `report/`  | ACM-format report sources                            | Built PDFs are gitignored                         |

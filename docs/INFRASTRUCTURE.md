@@ -63,7 +63,7 @@ The container can read the Parquet and CSV files (for example, with `COPY` or `f
 
 ## 3. Environment Variables
 
-Copy the template once: `cp .env.example .env`. `.env` is gitignored. Never commit it.
+`mco1.setup` creates `.env` for you; to do it by hand, copy the template once: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`). `.env` is gitignored. Never commit it.
 
 | Key                                      | Used by        | Purpose                                                        |
 | :--------------------------------------- | :------------- | :------------------------------------------------------------- |
@@ -96,20 +96,22 @@ If you add a new variable, add it to `.env.example` in the same commit and to th
 
 ### Loading the warehouse
 
+**Fresh clone: one command.** `uv run python -m mco1.setup` (add `--full` for green and yellow) prints one line per step: (0) creates `.env` from `.env.example` with local defaults if missing; (1) `docker info`, stopping with "Start Docker Desktop and run this again." if Docker is down; (2) `docker compose up -d --wait`, which waits for the database healthcheck; (3) finds `data/clean/*.csv`, unzips `*.csv.gz` if there is no `.csv`, or builds the CSVs by running `scripts/etl/build_clean.py` (download the 2025 TLC parquet files, clean them with the team's `transform_data.py`, write `data/clean/`; files already downloaded are skipped, and the quick default passes `--green-only`); (4) calls the loader below (`mco1.etl.load.run`; a quick setup loads only `green_taxi.csv`); (5) prints the `fact_trip` row count and `Setup OK` with the time taken. It uses only Python, `docker` and `uv` through `subprocess` and `pathlib`, so it behaves the same on Windows, macOS and Linux. It is idempotent because the loader reloads `fact_trip`. The loader alone, described next, is for when the database is already up. `tests/test_setup.py` covers the steps with tiny files and a throwaway database.
+
 One command builds the schema, fills the dimensions and loads the cleaned Green CSV into `warehouse.fact_trip`. It works on a fresh clone:
 
 ```bash
 docker compose up -d && uv run python -m mco1.etl.load --csv data/clean
 ```
 
-`--csv` is one CSV file or a folder of CSVs (default `data/clean`). `--database-url` overrides `DATABASE_URL` from `.env`. The input uses the original TLC column names, an empty field means NULL, and extra columns (such as `store_and_fwd_flag`) are ignored.
+`--csv` is one CSV file or a folder of CSVs (default `data/clean`). **Green and yellow files can sit in the same folder.** The loader tells them apart by the timestamp column (`lpep_pickup_datetime` is green, `tpep_pickup_datetime` is yellow) and sets `fact_trip.taxi_type_key` (1 Yellow, 2 Green). Yellow has no `trip_type`, so those rows get -1 ("Not recorded"); green has no `airport_fee`, so those rows get NULL. `fact_trip` keeps both totals: `total_amount` as charged, and `new_total_amount` rebuilt by the E and T cleaning (NULL when a file has no such column). A column holding a dimension's name (`Credit card`, `Curb Mobility, LLC`) is turned back into its code using the dimension tables, so files with codes or with names both load. `--database-url` overrides `DATABASE_URL` from `.env`. The input uses the original TLC column names, an empty field means NULL, and extra columns (such as `store_and_fwd_flag`) are ignored.
 
 What it does, in order:
 
 1. **Waits for Postgres** (up to 60 seconds), then creates the `warehouse` schema from `schema/initial-schema.sql` only if the tables do not exist. If only some tables exist, it stops and tells you to run `docker compose down -v`.
 2. **Fills the dimensions** (safe to repeat): the seeds in `schema/seed.sql` (every insert is `ON CONFLICT DO NOTHING`), and `dim_location` from `taxi_zone_lookup.csv`. The lookup is downloaded to `data/raw/` if it is missing.
 3. **Copies the CSV into a temporary table**, then checks the data contract on it. **HARD** rules stop the load with a message (rule, bad value, row count, one example row) and a non-zero exit, and nothing is loaded: required columns present, pickup and dropoff dates inside `dim_date`, every vendor, rate code, payment type, trip type and location exists in its dimension (an empty value fails), all 12 pickup months present, and `passenger_count` is a whole number (`1.0` and `2.00` pass, `1.5` fails). **SOFT** rules only warn, with a count and one example row: negative `fare_amount`, `total_amount <= 0`, distance over 100, dropoff before pickup, zero duration, negative extras or fees. The rules are one list, `CHECKS` in `src/mco1/etl/contract.py`; change a rule's level by changing `HARD` or `SOFT` on its line.
-4. **Reloads `fact_trip`** in one transaction: `TRUNCATE ... RESTART IDENTITY`, then `INSERT ... SELECT`, so running it twice gives the same count and a failed run keeps the old rows. Source values are copied as they are. The derived columns are the date keys (`yyyymmdd`), the hour keys, and `trip_duration_seconds`, which is NULL when the dropoff is before the pickup. It runs `ANALYZE` at the end.
+4. **Reloads `fact_trip`** in one transaction: `TRUNCATE ... RESTART IDENTITY`, drops the 11 foreign keys, runs one `INSERT ... SELECT`, then adds the keys back (Postgres validates each with one join, much faster than 11 checks per row; this took a 20.8 million row load from 15+ minutes unfinished to 7m48s, and a per-row check also got Postgres killed in a 2 GB Docker VM). The contract has already proved every key exists, and a failed run rolls back to the old rows, so running it twice gives the same count and a failed run keeps the old rows. Source values are copied as they are. The derived columns are the date keys (`yyyymmdd`), the hour keys, and `trip_duration_seconds`, which is NULL when the dropoff is before the pickup. It runs `ANALYZE` at the end.
 5. **Prints a summary:** rows in the CSV against rows in `fact_trip`, pickups per month, the pickup date range, and the time taken.
 
 Bad input exits with `ERROR: ...` and no stack trace. A value that cannot be read gives the file line and the CSV column, for example `green_taxi.csv:5 column passenger_count: invalid input syntax for type numeric: "two".`
@@ -166,6 +168,7 @@ The filter API reads these interfaces from `schema/schema.sql`:
 - `warehouse.dim_payment_type(payment_type_key, payment_type_name)`
 - `warehouse.dim_rate_code(rate_code_key, rate_code_name)`
 - `warehouse.dim_trip_type(trip_type_key, trip_type_name)`
+- `warehouse.dim_taxi_type(taxi_type_key, taxi_type_name)` (1 Yellow, 2 Green)
 
 The schema and dimension seeds are loaded by the ETL (see
 [Loading the warehouse](#loading-the-warehouse)); the API never creates

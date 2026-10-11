@@ -21,6 +21,7 @@ TABLES = [
     "dim_rate_code",
     "dim_payment_type",
     "dim_trip_type",
+    "dim_taxi_type",
     "fact_trip",
 ]
 

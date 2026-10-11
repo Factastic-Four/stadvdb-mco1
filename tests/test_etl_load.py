@@ -231,12 +231,12 @@ HARD_VIOLATIONS = {
             lpep_pickup_datetime="2024-12-31 23:00:00",
             lpep_dropoff_datetime="2025-01-01 00:10:00",
         ),
-        "lpep_pickup_datetime date exists in dim_date",
+        "pickup_datetime date exists in dim_date",
         "2024-12-31",
     ),
     "dropoff after 2026-01-01": (
         with_row(0, lpep_dropoff_datetime="2026-01-02 00:10:00"),
-        "lpep_dropoff_datetime date exists in dim_date",
+        "dropoff_datetime date exists in dim_date",
         "2026-01-02",
     ),
     "a month is missing": (
@@ -355,3 +355,46 @@ def test_given_real_csv_when_loading_then_it_is_not_labelled_synthetic(
         "SELECT obj_description('warehouse.fact_trip'::regclass, 'pg_class')",
     )
     assert label == [("source: real data",)]
+
+
+def test_given_loaded_warehouse_then_foreign_keys_are_back_and_checked(
+    etl_database, tmp_path
+):
+    run_load(etl_database, write_csv(tmp_path / "g.csv", tiny_rows()))
+
+    keys = query(
+        etl_database,
+        "SELECT count(*), bool_and(convalidated) FROM pg_constraint "
+        "WHERE conrelid = 'warehouse.fact_trip'::regclass AND contype = 'f'",
+    )
+
+    assert keys == [(11, True)]
+
+
+def test_given_new_total_amount_column_when_loading_then_both_totals_are_stored(
+    etl_database, tmp_path
+):
+    rows = [trip(m, 1, new_total_amount=20.5) for m in range(1, 13)]
+    path = tmp_path / "g.csv"
+    write_csv(path, rows, extra_columns=["new_total_amount"])
+
+    assert run_load(etl_database, path) == 0
+
+    totals = query(
+        etl_database,
+        "SELECT DISTINCT total_amount, new_total_amount FROM warehouse.fact_trip",
+    )
+    assert totals == [(19.75, 20.5)]
+
+
+def test_given_no_new_total_amount_column_when_loading_then_it_stays_null(
+    etl_database, tmp_path
+):
+    path = write_csv(tmp_path / "g.csv", [trip(m, 1) for m in range(1, 13)])
+
+    assert run_load(etl_database, path) == 0
+
+    assert query(
+        etl_database,
+        "SELECT count(new_total_amount), count(total_amount) FROM warehouse.fact_trip",
+    ) == [(0, 12)]
