@@ -210,6 +210,12 @@ def clean_green(df):
     df_clean = df_clean[df_clean["passenger_count"].notnull()]
     df_clean = df_clean[df_clean["passenger_count"] > 0]
 
+    # drop invalid pickup and dropoff dates
+    df_clean = df_clean[df_clean["lpep_pickup_datetime"] < df_clean["lpep_dropoff_datetime"]]
+
+    # drop rows whos tpep_pickup_datetime is not in the year 2025
+    df_clean = df_clean[df_clean['lpep_pickup_datetime'].dt.year == 2025]
+
     # impute nulls
     df_clean["RatecodeID"] = df_clean["RatecodeID"].fillna(99)
     df_clean["payment_type"] = df_clean["payment_type"].fillna(5)
@@ -227,9 +233,7 @@ def clean_green(df):
         (df_clean['payment_type'] != 0) &
         (df_clean['payment_type'].notna()) &
         (df_clean['congestion_surcharge'] >= 0)
-    ]
-    
-    df_clean = df_clean[df_clean['lpep_pickup_datetime'].dt.year == 2025]
+    ]    
 
     # build lookup for congestion_surcharge per (PU, DO) pair
     congestion_lookup = (
