@@ -221,12 +221,12 @@ async def test_given_real_mode_when_requesting_report_then_rows_match_hand_numbe
     assert body["level"] == "borough"
     assert body["next_level"] == "payment_type"
     assert body["rows"] == [
-        ["Manhattan", 19],
-        ["Queens", 8],
+        ["Manhattan", 22],
+        ["Queens", 9],
         ["Brooklyn", 5],
         ["Not recorded", 2],
     ]
-    assert body["totals"] == {"trips": 34}
+    assert body["totals"] == {"trips": 38}
 
 
 @pytest.mark.anyio

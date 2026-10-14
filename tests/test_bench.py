@@ -76,7 +76,7 @@ def test_given_metadata_file_then_it_records_machine_postgres_and_data(
 
     assert metadata["label"] == "test-label"
     assert metadata["runs_per_query"] == 1
-    assert metadata["data"]["fact_trip_rows"] == 34
+    assert metadata["data"]["fact_trip_rows"] == 38
     assert metadata["data"]["first_pickup_date_key"] == 20250115
     assert metadata["data"]["last_pickup_date_key"] == 20251231
     assert metadata["postgres"]["version"].startswith("PostgreSQL 16")

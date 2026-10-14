@@ -1,6 +1,6 @@
 # OLAP Reports
 
-OLAP reports over the `warehouse` star schema (`fact_trip` plus its dimensions). No report is defined yet (see section 6). This file is the contract between the SQL, the API and the frontend. If a report changes, change this file in the same commit.
+OLAP reports over the `warehouse` star schema (`fact_trip` plus its dimensions). Reports are listed in section 7; each has its own subsection in section 6. This file is the contract between the SQL, the API and the frontend. If a report changes, change this file in the same commit.
 
 ## 1. Conventions
 
@@ -16,7 +16,7 @@ These apply to every report.
 - **Pickup side only.** Date, hour and location filters and groupings use the `pickup_*` keys. Dropoff keys are not used by these reports.
 - **Missing codes** appear as their own `Not recorded` group (key `-1`). They are not hidden. A trip in an unknown zone shows up under borough `Not recorded`.
 - **Rows with no data are not returned.** A borough with no matching trips has no row.
-- **Every parameter is optional.** Omitted means no filter, and the default level is the first one listed for the report.
+- **Every parameter is optional.** Omitted means no filter, and the default level is the report's `default_level` (the first one listed unless its section says otherwise).
 
 ## 2. Parameters
 
@@ -83,14 +83,81 @@ Drilling down means moving to the next finer level and adding the clicked value 
 
 ## 6. Reports
 
-**No reports are defined yet.** The five first-attempt reports (drill-down, pivot, roll-up, slice, dice) were removed from the code and tests; they stay in git history. The final reports are still to be chosen, and each must show one of the OLAP operations.
+Five reports, each showing one OLAP operation (table in section 7). All five are built. `src/mco1/api/queries/_template.py` stays as a small working example to copy for the next ones.
 
-What is left is the skeleton and a template:
-
-- `src/mco1/api/queries/_template.py` is a small working report (trips by borough or payment type). Copy it for each new report.
-- `REPORTS` in `src/mco1/api/reports.py` is the empty registry, with a commented example entry.
+- `REPORTS` in `src/mco1/api/reports.py` is the registry. Mock rows are in `api/mock_data.py`.
 - `src/mco1/api/queries/common.py` has the shared filters, tip % SQL, level check and date checks.
-- `tests/test_report_template.py` shows how to test a report: hand numbers from the fixture, bound parameters, bad input. The fixture comments in `tests/fixtures/sample_trips.sql` still hold worked numbers for the old reports and are a good starting point.
+- `tests/test_report_*.py` test each report with hand-worked numbers from `tests/fixtures/sample_trips.sql`.
+
+### 6.1 `drilldown`: trips, average fare and tip % by place (Drill-down)
+
+- **Question:** where do trips happen, what do they cost, and how well do riders tip, at each place level?
+- **Levels:** `borough` (default), then `zone`, then `hour` (pickup hour 0 to 23). `next_level` follows that order. Drill down by adding the clicked value as a filter: `level=zone&borough=Manhattan`, then `level=hour&zone=4`.
+- **Parameters:** all shared parameters (section 2).
+- **Columns:** `label`, `trips`, `avg_fare`, `tip_pct`. `label` is the borough name, the zone name, or the hour number.
+- **Order:** most trips first, then label.
+- **Totals:** `{"trips": <sum of trips>}`.
+- **Notes:** `avg_fare` is `AVG(fare_amount)`, which skips NULL fares (Flex trips), so those trips count in `trips` but not in the average. `tip_pct` is the section 1 formula and is pulled down by cash and Flex trips unless `payment_type` is filtered. Revenue is not shown here.
+
+### 6.2 `pivot`: trips by pickup zone and hour (Pivot)
+
+- **Question:** which zones are busy at which hours?
+- **Levels:** `zone` (default) and `borough`. At `borough`, `next_level` is `zone`.
+- **Parameters:** all shared parameters (section 2).
+- **Columns:** `label`, `h00` to `h23` (trips picked up in that hour, each `COUNT(*) FILTER (WHERE pickup_hour_key = N)`), `total`. An hour with no trips is 0, not missing.
+- **Order:** highest `total` first, then label.
+- **Totals:** the sum of each column: `{"h00": ..., "h23": ..., "total": ...}`.
+- **Notes:** counts only, so NULL fares and tips do not matter. A zone or borough with no matching trips has no row.
+
+### 6.3 `rollup`: revenue and trips by year, month and day (Roll-up)
+
+- **Question:** how much revenue and how many trips per period, with subtotals at each coarser period?
+- **Levels:** `year`, `month` (default) and `day`, coarse to fine. `next_level` follows that order, and is `null` at `day`. Each level is `GROUP BY ROLLUP` over the columns down to that level (`d.year`, `d.month`, `d.day` from `dim_date`).
+- **Parameters:** all shared parameters (section 2).
+- **Columns:** `row_type`, `label`, `trips`, `revenue` (`SUM(total_amount)`).
+- **`row_type`**, from `GROUPING()` over the rolled-up columns, and **`label`**:
+
+| Level | `row_type` values, detail first | `label` |
+| :-- | :-- | :-- |
+| `year` | `year`, `grand_total` | `2025`, `All years` |
+| `month` | `month`, `year_total`, `grand_total` | `2025-01`, `2025`, `All years` |
+| `day` | `day`, `month_total`, `year_total`, `grand_total` | `2025-01-15`, `2025-01`, `2025`, `All years` |
+
+- **Order:** by year, month, day, so each subtotal follows its detail rows and the grand total is last.
+- **Totals:** `{"trips": ..., "revenue": ...}` from the grand total row, or zeros when there are no rows.
+- **Notes:** revenue uses `total_amount` (section 1). The grand total differs from the year total only when the data spans several years. A filter that matches nothing returns no rows, not even a grand total.
+
+### 6.4 `cardtip`: card tipping by borough and weekday/weekend (Slice, dice, CUBE)
+
+- **Question:** how well do card riders tip in each borough, on weekdays against weekends, with the subtotals?
+- **Slice:** credit-card trips only (`dim_payment_type.payment_type_name = 'Credit card'`, bound as a parameter). Cash tips are not recorded, so only card trips give a real tip %.
+- **Dice:** optional `date_from`, `date_to` and `borough`. No other filter is accepted (400).
+- **Level:** one, `borough_daytype`. `next_level` is `null`.
+- **Grouping:** `CUBE (borough, is_weekend)` over a CTE `card_trips` that holds the card-only slice (joins `dim_location` for the borough, `dim_date` for `is_weekend`, `dim_payment_type`). A NULL borough becomes `Not recorded`.
+- **Columns:** `row_type`, `borough`, `day_type`, `trips`, `tips` (`SUM(tip_amount)`), `tip_pct`.
+- **`row_type`**, from `GROUPING(borough, is_weekend)`:
+
+| `GROUPING` | `row_type` | `borough` | `day_type` |
+| :-- | :-- | :-- | :-- |
+| 0 | `borough_daytype` | the borough | `Weekday` or `Weekend` |
+| 1 | `borough_total` | the borough | `All days` |
+| 2 | `daytype_total` | `All boroughs` | `Weekday` or `Weekend` |
+| 3 | `grand_total` | `All boroughs` | `All days` |
+
+- **Order:** by borough name (its detail rows, then its `borough_total`), then the `All boroughs` rows. `Weekday` before `Weekend`.
+- **Totals:** `{"trips": <trips of the grand_total row>}`, or 0 when there are no rows.
+- **Notes:** `tip_pct` is the section 1 formula. A combination with no trips (for example Brooklyn on weekends) has no row. A filter that matches nothing returns no rows, not even a grand total.
+
+### 6.5 `rate_share`: rate code share and average fare by borough and month (Dice, window function)
+
+- **Question:** within each borough and period, what share of trips uses each rate code, and what is the average fare?
+- **Dice:** optional `date_from`, `date_to`, `borough`, `payment_type` and `vendor`. `rate_code` and `zone` are rejected (400), because filtering the rate code would make every share 100%.
+- **Levels:** `year` and `month` (default), coarse to fine. `next_level` is `null` at `month`; at `year` it is `month`.
+- **Columns:** `borough`, `period` (`2025` or `2025-01`), `rate_code` (name), `trips`, `share`, `avg_fare`.
+- **Share:** `100 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY borough, year, month)` (borough and year at the `year` level), rounded to 2 decimals. It is the rate code's trips over all trips in the same borough and period after the filters, so the shares of one borough and period add up to 100 (give or take rounding).
+- **Order:** borough, period, most trips first, then rate code name.
+- **Totals:** `{"trips": <sum of trips>}`.
+- **Notes:** `avg_fare` is `AVG(fare_amount)`, which skips NULL fares (Flex trips); those trips still count in `trips` and in the share. Rate code `Not recorded` appears as its own group.
 
 ### How to add a report
 
@@ -101,9 +168,15 @@ What is left is the skeleton and a template:
 
 ## 7. Summary
 
-| # | Id | Operation | Measures |
-| :-- | :-- | :-- | :-- |
-| | | | |
+| # | Id | Title | OLAP operation | Measures | Status |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| 1 | `drilldown` | Fare and tip by place and hour (borough, zone, hour) | Drill-down | avg fare, tip %, trips | built |
+| 2 | `pivot` | Trips by pickup zone and hour (24 hour columns, `COUNT(*) FILTER`) | Pivot | trips | built |
+| 3 | `rollup` | Revenue and trips by year, month, day (`ROLLUP` + `GROUPING()`) | Roll-up | revenue, trips | built |
+| 4 | `cardtip` | Card tipping by borough and weekday/weekend (credit-card slice, borough and date dice, `CUBE(borough, is_weekend)` + `GROUPING()`, one CTE) | Slice, dice, CUBE | trips, tips, tip % | built |
+| 5 | `rate_share` | Rate code share and avg fare by borough and month (`SUM(COUNT(*)) OVER (PARTITION BY borough, year, month)`) | Dice, window function | share %, avg fare, trips | built |
+
+An optional sixth report, airport trips (slice on the airport rate code or service zone), is only built if asked for.
 
 ## 8. Safe SQL
 

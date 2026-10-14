@@ -14,7 +14,7 @@ class Settings:
     database_pool_max_size: int = 5
     database_pool_timeout_seconds: float = 3.0
     database_connect_timeout_seconds: int = 3
-    database_statement_timeout_milliseconds: int = 5_000
+    database_statement_timeout_milliseconds: int = 10_000
     mock_mode: bool = False
 
     @classmethod
@@ -33,7 +33,7 @@ class Settings:
                 os.getenv("DATABASE_CONNECT_TIMEOUT_SECONDS", "3")
             ),
             database_statement_timeout_milliseconds=int(
-                os.getenv("DATABASE_STATEMENT_TIMEOUT_MILLISECONDS", "5000")
+                os.getenv("DATABASE_STATEMENT_TIMEOUT_MILLISECONDS", "10000")
             ),
             mock_mode=os.getenv("MCO1_MOCK", "0") == "1",
         )

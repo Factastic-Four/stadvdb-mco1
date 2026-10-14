@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from mco1.api import mock_data
+from mco1.api.queries import cardtip, drilldown, pivot, rateshare, rollup
 from mco1.api.queries.common import build_where, check_level
 
 SHARED_FILTERS = (
@@ -24,7 +25,6 @@ def _sum_trips(rows: list[dict]) -> dict:
 
 # The registry of reports: what each accepts, and how its rows become a response.
 # Plain dictionaries and functions; the query functions live in api/queries/.
-# It is empty until the team decides the final reports.
 # To add one, write its query file (copy api/queries/_template.py) and add an entry:
 #
 # REPORTS["example"] = {
@@ -39,7 +39,63 @@ def _sum_trips(rows: list[dict]) -> dict:
 #     "run": example.example,                  # async (connection, level, filters)
 # }
 # Also add mock rows for it in api/mock_data.py.
-REPORTS: dict[str, dict] = {}
+REPORTS: dict[str, dict] = {
+    "drilldown": {
+        "title": "Trips, average fare and tip % by place",
+        "operation": "Drill-down",
+        "levels": tuple(drilldown.LEVELS),
+        "default_level": drilldown.DEFAULT_LEVEL,
+        "filters": SHARED_FILTERS,
+        "columns": lambda level: drilldown.COLUMNS,
+        "totals": _sum_trips,
+        "next_level": drilldown.NEXT_LEVEL.get,
+        "run": drilldown.drilldown,
+    },
+    "pivot": {
+        "title": "Trips by pickup zone and hour",
+        "operation": "Pivot",
+        "levels": tuple(pivot.LEVELS),
+        "default_level": pivot.DEFAULT_LEVEL,
+        "filters": SHARED_FILTERS,
+        "columns": lambda level: pivot.COLUMNS,
+        "totals": pivot.column_totals,
+        "next_level": pivot.NEXT_LEVEL.get,
+        "run": pivot.pivot,
+    },
+    "rollup": {
+        "title": "Revenue and trips by year, month and day",
+        "operation": "Roll-up",
+        "levels": tuple(rollup.LEVELS),
+        "default_level": rollup.DEFAULT_LEVEL,
+        "filters": SHARED_FILTERS,
+        "columns": lambda level: rollup.COLUMNS,
+        "totals": rollup.grand_totals,
+        "next_level": rollup.NEXT_LEVEL.get,
+        "run": rollup.rollup,
+    },
+    "cardtip": {
+        "title": "Card tipping by borough and weekday/weekend",
+        "operation": "Slice, dice, CUBE",
+        "levels": tuple(cardtip.LEVELS),
+        "default_level": cardtip.DEFAULT_LEVEL,
+        "filters": cardtip.FILTERS,
+        "columns": lambda level: cardtip.COLUMNS,
+        "totals": cardtip.grand_totals,
+        "next_level": cardtip.NEXT_LEVEL.get,
+        "run": cardtip.cardtip,
+    },
+    "rate_share": {
+        "title": "Rate code share and average fare by borough and month",
+        "operation": "Dice, window function",
+        "levels": tuple(rateshare.LEVELS),
+        "default_level": rateshare.DEFAULT_LEVEL,
+        "filters": rateshare.FILTERS,
+        "columns": lambda level: rateshare.COLUMNS,
+        "totals": rateshare.sum_trips,
+        "next_level": rateshare.NEXT_LEVEL.get,
+        "run": rateshare.rateshare,
+    },
+}
 
 
 def report_info(report_id: str, mock_mode: bool) -> dict:

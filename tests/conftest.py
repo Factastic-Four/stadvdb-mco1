@@ -61,8 +61,8 @@ async def connection(sample_database_url: str):
         yield conn
 
 
-# The app has no reports until the team picks them. Tests that need one register
-# the query template as report "example" (and fake mock rows) for their duration.
+# Tests of the report plumbing (API, bench) run against the query template, which
+# this fixture registers as the only report, "example", with fake mock rows.
 EXAMPLE_MOCK_ROWS = {
     "borough": [
         ("Manhattan", 19),
@@ -96,7 +96,7 @@ def example_report(monkeypatch: pytest.MonkeyPatch) -> str:
         "next_level": {"borough": "payment_type", "payment_type": None}.get,
         "run": _template.template,
     }
-    monkeypatch.setitem(reports.REPORTS, "example", entry)
+    monkeypatch.setattr(reports, "REPORTS", {"example": entry})
     monkeypatch.setitem(mock_data.MOCK_ROWS, "example", EXAMPLE_MOCK_ROWS)
     return "example"
 

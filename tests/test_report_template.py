@@ -20,8 +20,8 @@ async def test_given_no_filter_when_counting_by_borough_then_matches_hand_number
     rows = await template(connection)
 
     assert as_tuples(rows) == [
-        ("Manhattan", 19),
-        ("Queens", 8),
+        ("Manhattan", 22),
+        ("Queens", 9),
         ("Brooklyn", 5),
         ("Not recorded", 2),
     ]
@@ -34,8 +34,8 @@ async def test_given_no_filter_when_counting_by_payment_type_then_matches_hand_n
     rows = await template(connection, "payment_type")
 
     assert as_tuples(rows) == [
-        ("Credit card", 24),
-        ("Cash", 6),
+        ("Credit card", 27),
+        ("Cash", 7),
         ("Flex Fare trip", 2),
         ("No charge", 1),
         ("Not recorded", 1),
@@ -77,7 +77,7 @@ async def test_given_sql_text_as_borough_when_counting_then_it_is_only_a_value(
     cursor = await connection.execute("SELECT COUNT(*) AS n FROM warehouse.fact_trip")
 
     assert rows == []
-    assert (await cursor.fetchone())["n"] == 34
+    assert (await cursor.fetchone())["n"] == 38
 
 
 def test_given_user_values_when_building_query_then_they_are_bound_not_inlined() -> (
