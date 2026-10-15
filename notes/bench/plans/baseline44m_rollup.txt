@@ -1,0 +1,37 @@
+Sort  (cost=1156825.75..1156825.77 rows=10 width=108) (actual time=12421.220..12421.234 rows=14 loops=1)
+  Sort Key: d.year, d.month
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=207 read=369653
+  ->  MixedAggregate  (cost=26.22..1156825.58 rows=10 width=108) (actual time=12421.161..12421.187 rows=14 loops=1)
+        Hash Key: d.year, d.month
+        Hash Key: d.year
+        Group Key: ()
+        Filter: (count(*) > 0)
+        Batches: 1  Memory Usage: 32kB
+        Buffers: shared hit=204 read=369653
+        ->  Hash Join  (cost=26.22..688675.21 rows=20806646 width=10) (actual time=174.745..8263.638 rows=20806646 loops=1)
+              Hash Cond: (f.pickup_date_key = d.date_key)
+              Buffers: shared hit=204 read=369653
+              ->  Hash Join  (cost=14.99..633414.09 rows=20806646 width=10) (actual time=0.092..5522.325 rows=20806646 loops=1)
+                    Hash Cond: (f.pickup_location_key = l.location_key)
+                    Buffers: shared hit=201 read=369653
+                    ->  Seq Scan on fact_trip f  (cost=0.00..577911.46 rows=20806646 width=12) (actual time=0.008..1802.044 rows=20806646 loops=1)
+                          Buffers: shared hit=192 read=369653
+                    ->  Hash  (cost=11.66..11.66 rows=266 width=2) (actual time=0.074..0.075 rows=266 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 17kB
+                          Buffers: shared hit=9
+                          ->  Seq Scan on dim_location l  (cost=0.00..11.66 rows=266 width=2) (actual time=0.009..0.050 rows=266 loops=1)
+                                Buffers: shared hit=9
+              ->  Hash  (cost=6.66..6.66 rows=366 width=8) (actual time=174.648..174.649 rows=366 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                    Buffers: shared hit=3
+                    ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=8) (actual time=174.565..174.604 rows=366 loops=1)
+                          Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=19
+Planning Time: 0.474 ms
+JIT:
+  Functions: 25
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 1.343 ms, Inlining 51.465 ms, Optimization 66.413 ms, Emission 56.963 ms, Total 176.184 ms
+Execution Time: 12423.014 ms

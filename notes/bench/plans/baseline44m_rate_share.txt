@@ -1,0 +1,60 @@
+Incremental Sort  (cost=2377771.67..2430588.46 rows=136080 width=216) (actual time=5307.574..5315.858 rows=515 loops=1)
+  Sort Key: l.borough, d.year, d.month, (count(*)) DESC, r.rate_code_name
+  Presorted Key: l.borough, d.year, d.month
+  Full-sort Groups: 15  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+  Buffers: shared hit=318 read=369621
+  ->  WindowAgg  (cost=2377533.94..2422555.96 rows=136080 width=216) (actual time=5307.264..5315.160 rows=515 loops=1)
+        Buffers: shared hit=315 read=369621
+        ->  Finalize GroupAggregate  (cost=2377533.94..2415751.96 rows=136080 width=152) (actual time=5306.870..5314.015 rows=515 loops=1)
+              Group Key: l.borough, d.year, d.month, r.rate_code_key
+              Buffers: shared hit=315 read=369621
+              ->  Gather Merge  (cost=2377533.94..2409288.16 rows=272160 width=152) (actual time=5306.630..5312.867 rows=1338 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=315 read=369621
+                    ->  Sort  (cost=2376533.92..2376874.12 rows=136080 width=152) (actual time=5279.357..5279.414 rows=446 loops=3)
+                          Sort Key: l.borough, d.year, d.month, r.rate_code_key
+                          Sort Method: quicksort  Memory: 83kB
+                          Buffers: shared hit=315 read=369621
+                          Worker 0:  Sort Method: quicksort  Memory: 81kB
+                          Worker 1:  Sort Method: quicksort  Memory: 83kB
+                          ->  Partial HashAggregate  (cost=2048210.45..2354696.31 rows=136080 width=152) (actual time=5278.493..5278.748 rows=446 loops=3)
+                                Group Key: l.borough, d.year, d.month, r.rate_code_key
+                                Planned Partitions: 8  Batches: 1  Memory Usage: 657kB
+                                Buffers: shared hit=285 read=369621
+                                Worker 0:  Batches: 1  Memory Usage: 657kB
+                                Worker 1:  Batches: 1  Memory Usage: 657kB
+                                ->  Hash Join  (cost=50.40..525640.76 rows=8669436 width=118) (actual time=181.148..3888.707 rows=6935549 loops=3)
+                                      Hash Cond: (f.rate_code_key = r.rate_code_key)
+                                      Buffers: shared hit=285 read=369621
+                                      ->  Hash Join  (cost=26.22..502706.22 rows=8669436 width=20) (actual time=0.239..2784.377 rows=6935549 loops=3)
+                                            Hash Cond: (f.pickup_date_key = d.date_key)
+                                            Buffers: shared hit=282 read=369621
+                                            ->  Hash Join  (cost=14.99..479674.20 rows=8669436 width=20) (actual time=0.099..1844.472 rows=6935549 loops=3)
+                                                  Hash Cond: (f.pickup_location_key = l.location_key)
+                                                  Buffers: shared hit=251 read=369621
+                                                  ->  Parallel Seq Scan on fact_trip f  (cost=0.00..456539.36 rows=8669436 width=14) (actual time=0.018..757.266 rows=6935549 loops=3)
+                                                        Buffers: shared hit=224 read=369621
+                                                  ->  Hash  (cost=11.66..11.66 rows=266 width=10) (actual time=0.072..0.083 rows=266 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                                                        Buffers: shared hit=27
+                                                        ->  Seq Scan on dim_location l  (cost=0.00..11.66 rows=266 width=10) (actual time=0.015..0.047 rows=266 loops=3)
+                                                              Buffers: shared hit=27
+                                            ->  Hash  (cost=6.66..6.66 rows=366 width=8) (actual time=0.096..0.096 rows=366 loops=3)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                                  Buffers: shared hit=9
+                                                  ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=8) (actual time=0.025..0.057 rows=366 loops=3)
+                                                        Buffers: shared hit=9
+                                      ->  Hash  (cost=16.30..16.30 rows=630 width=100) (actual time=180.879..180.880 rows=8 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on dim_rate_code r  (cost=0.00..16.30 rows=630 width=100) (actual time=180.854..180.865 rows=8 loops=3)
+                                                  Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=58
+Planning Time: 0.777 ms
+JIT:
+  Functions: 101
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 4.315 ms, Inlining 117.036 ms, Optimization 219.087 ms, Emission 208.111 ms, Total 548.550 ms
+Execution Time: 5319.043 ms

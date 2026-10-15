@@ -1,0 +1,39 @@
+{
+  "label": "baseline44m-warm-month",
+  "started_at": "2026-10-15T10:43:56+08:00",
+  "runs_per_query": 5,
+  "warm_up_runs": 1,
+  "machine": {
+    "platform": "macOS-26.3-arm64-arm-64bit-Mach-O",
+    "cpu_model": "arm",
+    "cpu_count": 8,
+    "memory_gb": null,
+    "python": "3.14.4"
+  },
+  "postgres": {
+    "version": "PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "settings": {
+      "shared_buffers": "256MB",
+      "work_mem": "4MB",
+      "effective_cache_size": "4GB",
+      "maintenance_work_mem": "256MB",
+      "max_parallel_workers_per_gather": "2",
+      "jit": "on"
+    }
+  },
+  "data": {
+    "fact_trip_rows": 20806646,
+    "first_pickup_date_key": 20250101,
+    "last_pickup_date_key": 20251231
+  },
+  "git": {
+    "commit": "a82c9c9",
+    "uncommitted_changes": true
+  },
+  "filter_sets": [
+    "borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31"
+  ],
+  "skipped_reports": [],
+  "failures": [],
+  "command": "tests/bench.py --label baseline44m-warm-month --filter date_from=2025-03-01 --filter date_to=2025-03-31 --filter borough=Manhattan"
+}
