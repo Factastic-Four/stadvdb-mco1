@@ -100,7 +100,7 @@ Applied in this order:
 
 # 2. Yellow Taxi
 
-Mostly the same as green. Differences: it has `airport_fee` (renamed from `Airport_fee`), and it has no `trip_type`, `ehail_fee` or `cbd_congestion_fee` null drop.
+Same as green, other than it has `airport_fee` (renamed from `Airport_fee`), and it has no `trip_type`, `ehail_fee` or `cbd_congestion_fee` null drop.
 
 ## 2.1 Dropped Rows
 
@@ -191,4 +191,4 @@ Yellow has no `trip_type` column. Nulls that remain after mapping are filled wit
 ## 2.5 Engineered Column
 
 `new_total_amount` is the row-wise sum of `fare_amount`, `extra`, `mta_tax`, `tip_amount`, `tolls_amount`, `improvement_surcharge`, `congestion_surcharge`, `airport_fee` and `cbd_congestion_fee`. 
-- This as done due to computed inconsistencies with the assumed sum from the `total_amount` column. Statistical analysis has shown that while there is a clear difference in the means of both `total_amount` and `new_total_amount`, the lack of significance in this gap is enough to justify the substitution of this new column compared to the old. This however, does not guarantee complete accuracy as all data recorded in the data should be taken as fact despite clear lack of information on the `total_amount` computation.
+- This was done due to computed inconsistencies with the assumed sum from the `total_amount` column. Statistical analysis has shown that while there is a clear difference in the means of both `total_amount` and `new_total_amount`, the lack of significance in this gap is enough to justify the substitution of this new column compared to the old. This however, does not guarantee complete accuracy as all data recorded in the data should be taken as fact despite clear lack of information on the `total_amount` computation.
