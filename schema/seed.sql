@@ -59,7 +59,7 @@ SELECT h,
 FROM generate_series(0, 23) AS h
 ON CONFLICT DO NOTHING;
 
--- 2025, plus 2026-01-01 so trips that end just after midnight on New Year still have a dropoff date
+-- 2025, plus January 2026 so trips picked up in late December that end in the new year still have a dropoff date
 INSERT INTO warehouse.dim_date
 SELECT to_char(d, 'YYYYMMDD')::INTEGER,
        d::DATE,
@@ -71,5 +71,5 @@ SELECT to_char(d, 'YYYYMMDD')::INTEGER,
        EXTRACT(ISODOW FROM d)::SMALLINT,
        trim(to_char(d, 'Day')),
        EXTRACT(ISODOW FROM d) IN (6, 7)
-FROM generate_series('2025-01-01'::DATE, '2026-01-01'::DATE, INTERVAL '1 day') AS d
+FROM generate_series('2025-01-01'::DATE, '2026-01-31'::DATE, INTERVAL '1 day') AS d
 ON CONFLICT DO NOTHING;

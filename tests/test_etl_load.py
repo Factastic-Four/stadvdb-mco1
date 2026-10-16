@@ -184,7 +184,7 @@ def test_given_second_load_then_dimensions_are_not_duplicated(etl_database, tmp_
         " (SELECT count(*) FROM warehouse.dim_location)",
     )
 
-    assert sizes == [(366, 24, 6)]  # 5 test zones plus the -1 row
+    assert sizes == [(396, 24, 6)]  # 5 test zones plus the -1 row
 
 
 # -------------------------------------------------------- HARD rules reject
