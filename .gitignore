@@ -23,3 +23,6 @@ data/*
 report/*.pdf
 
 .DS_Store
+
+# Editors
+.idea/

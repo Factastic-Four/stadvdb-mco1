@@ -95,6 +95,7 @@ def example_report(monkeypatch: pytest.MonkeyPatch) -> str:
         "totals": reports._sum_trips,
         "next_level": {"borough": "payment_type", "payment_type": None}.get,
         "run": _template.template,
+        "build": _template.build_template,
     }
     monkeypatch.setattr(reports, "REPORTS", {"example": entry})
     monkeypatch.setitem(mock_data.MOCK_ROWS, "example", EXAMPLE_MOCK_ROWS)

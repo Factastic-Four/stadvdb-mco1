@@ -41,6 +41,7 @@ Filter values come from `/api/filters/*` (boroughs, zones, vendors, payment type
 | :-- | :-- |
 | `GET /api/reports` | A list of `{id, title, operation, levels, default_level, filters, available}`. `filters` are the parameters that report accepts. `available` is false for a report that is not implemented yet (real mode only) |
 | `GET /api/reports/{id}` | The response shape in section 5 for one report. Per-report columns are in section 6 |
+| `GET /api/reports/{id}/sql` | `{report, level, sql, parameters}`: the SQL the report runs for the same parameters, with `%(name)s` placeholders, and the values bound to them. It takes the same parameters and gives the same 400 and 404 errors as the report, and never touches the database. The web app shows it in its SQL panel |
 
 Errors always have the body `{"detail": "<plain message>"}`. No stack traces.
 
@@ -48,8 +49,9 @@ Errors always have the body `{"detail": "<plain message>"}`. No stack traces.
 | :-- | :-- |
 | 400 | Unknown `level`, a filter the report does not accept, a date that is not `YYYY-MM-DD`, a non-numeric key, or `date_from` after `date_to` |
 | 404 | Unknown report id |
-| 501 | The report is registered but has no query yet (`run` is `None`) |
+| 501 | The report is registered but has no query yet (`run` is `None`), or, for `/sql`, no `build` function |
 | 503 | The database is unavailable |
+| 504 | The query ran past the statement timeout (`DATABASE_STATEMENT_TIMEOUT_MILLISECONDS`): `The query took longer than N seconds.` |
 
 Requests are checked before any query runs, so a bad request gets the same 400 in mock mode and in real mode. A filter value that matches nothing is not an error: it returns `rows: []`.
 

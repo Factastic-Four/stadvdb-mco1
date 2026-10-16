@@ -1,10 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="rose-pine" data-mode="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>stadvdb-mco1</title>
+    <title>NYC Taxi OLAP</title>
+    <script>
+      (function () {
+        var preference = 'system'
+        try {
+          preference = localStorage.getItem('mco1-theme') || 'system'
+        } catch (error) {}
+        var light = window.matchMedia('(prefers-color-scheme: light)').matches
+        // Keep in sync with THEMES in src/lib/state/theme.svelte.ts
+        var themes = {
+          'rose-pine': 'dark',
+          'rose-pine-moon': 'dark',
+          'rose-pine-dawn': 'light',
+          'catppuccin-mocha': 'dark',
+          'catppuccin-latte': 'light',
+          'tokyo-night': 'dark',
+          'gruvbox-dark': 'dark',
+          nord: 'dark',
+        }
+        var theme = themes[preference] ? preference : light ? 'rose-pine-dawn' : 'rose-pine'
+        document.documentElement.dataset.theme = theme
+        document.documentElement.dataset.mode = themes[theme]
+      })()
+    </script>
   </head>
   <body>
     <div id="app"></div>

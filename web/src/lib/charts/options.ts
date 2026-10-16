@@ -1,0 +1,325 @@
+import type { ReportResponse } from '$lib/api/schemas'
+import { formatCell } from '$lib/reports/catalog'
+import type { RowRecord } from '$lib/reports/drill'
+import type { ChartOption } from './echarts'
+import type { ChartTheme } from './theme'
+
+export type ChartSpec = {
+  option: ChartOption
+  // The table row behind each clicked category, for drilling from the chart.
+  rowAt: (categoryIndex: number) => RowRecord | null
+  note: string | null
+}
+
+const TOP_PLACES = 20
+const TOP_HEATMAP_PLACES = 15
+
+function toRecords(data: ReportResponse): RowRecord[] {
+  return data.rows.map((cells) => Object.fromEntries(data.columns.map((name, index) => [name, cells[index]])))
+}
+
+function numberOf(value: unknown): number {
+  return typeof value === 'number' ? value : 0
+}
+
+function hourLabel(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`
+}
+
+function base(theme: ChartTheme): ChartOption {
+  return {
+    animationDuration: 400,
+    color: theme.series,
+    textStyle: { fontFamily: theme.fontBody, color: theme.text },
+    grid: { left: 8, right: 8, top: 40, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    legend: legend(theme),
+  }
+}
+
+function legend(theme: ChartTheme) {
+  return {
+    top: 0,
+    right: 0,
+    icon: 'roundRect',
+    itemWidth: 10,
+    itemHeight: 10,
+    textStyle: { color: theme.subtle, fontFamily: theme.fontCode, fontSize: 11 },
+  }
+}
+
+function axisText(theme: ChartTheme) {
+  return { color: theme.subtle, fontFamily: theme.fontCode, fontSize: 10 }
+}
+
+function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
+  return {
+    backgroundColor: theme.overlay,
+    borderColor: theme.border,
+    borderWidth: 1,
+    padding: [8, 12],
+    textStyle: { color: theme.text, fontFamily: theme.fontCode, fontSize: 11 },
+    extraCssText: 'border-radius: 12px; box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.45);',
+    ...options,
+  }
+}
+
+function categoryAxis(theme: ChartTheme, labels: string[], rotate = 0) {
+  return {
+    type: 'category',
+    data: labels,
+    axisLine: { lineStyle: { color: theme.gridLine } },
+    axisTick: { show: false },
+    axisLabel: { ...axisText(theme), rotate, interval: rotate || labels.length <= 12 ? 0 : 'auto' },
+    splitLine: { show: false },
+  }
+}
+
+function valueAxis(
+  theme: ChartTheme,
+  name: string,
+  format: (value: number) => string,
+  side: 'left' | 'right' = 'left',
+) {
+  return {
+    type: 'value',
+    name,
+    nameTextStyle: { ...axisText(theme), align: side },
+    axisLabel: { ...axisText(theme), formatter: format },
+    splitLine: { lineStyle: { color: theme.gridLine, type: 'dashed' } },
+  }
+}
+
+const count = (value: number) => formatCell(value, 'count')
+const compactCount = (value: number) =>
+  new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+const money = (value: number) => formatCell(value, 'money')
+const compactMoney = (value: number) =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value)
+const percent = (value: number) => `${value}%`
+const exactPercent = (value: number | null) => (value === null ? '–' : formatCell(value, 'percent'))
+
+function barStyle(color: string) {
+  return { color, borderRadius: [6, 6, 0, 0] }
+}
+
+function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+  const records = toRecords(data)
+  const byHour = data.level === 'hour'
+  const shown = byHour
+    ? [...records].sort((first, second) => numberOf(first.label) - numberOf(second.label))
+    : records.slice(0, TOP_PLACES)
+  const labels = shown.map((row) => (byHour ? hourLabel(numberOf(row.label)) : String(row.label)))
+  return {
+    option: {
+      ...base(theme),
+      xAxis: categoryAxis(theme, labels, labels.length > 8 && !byHour ? 35 : 0),
+      yAxis: [valueAxis(theme, 'Trips', compactCount), { ...valueAxis(theme, 'Tip rate', percent, 'right'), splitLine: { show: false } }],
+      tooltip: tooltip(theme, { trigger: 'axis' }),
+      series: [
+        {
+          name: 'Trips',
+          type: 'bar',
+          data: shown.map((row) => row.trips),
+          itemStyle: barStyle(theme.series[0]),
+          tooltip: { valueFormatter: (value: number) => count(value) },
+        },
+        {
+          name: 'Tip rate',
+          type: 'line',
+          yAxisIndex: 1,
+          data: shown.map((row) => row.tip_pct),
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: { width: 2, type: 'dashed' },
+          itemStyle: { color: theme.series[1] },
+          tooltip: { valueFormatter: exactPercent },
+        },
+      ],
+    },
+    rowAt: (index) => shown[index] ?? null,
+    note: !byHour && records.length > TOP_PLACES ? `top ${TOP_PLACES} of ${records.length} by trips` : null,
+  }
+}
+
+function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+  const records = toRecords(data)
+  const shown = records.slice(0, TOP_HEATMAP_PLACES)
+  const hours = Array.from({ length: 24 }, (_, hour) => hour)
+  const cells = shown.flatMap((row, rowIndex) =>
+    hours.map((hour) => [hour, rowIndex, numberOf(row[`h${String(hour).padStart(2, '0')}`])]),
+  )
+  const maximum = Math.max(1, ...cells.map((cell) => cell[2]))
+  const axisLabel = axisText(theme)
+  return {
+    option: {
+      ...base(theme),
+      legend: { show: false },
+      grid: { left: 8, right: 8, top: 8, bottom: 48, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      xAxis: { type: 'category', data: hours.map(hourLabel), axisLabel, axisTick: { show: false }, axisLine: { show: false }, splitArea: { show: false } },
+      yAxis: { type: 'category', data: shown.map((row) => String(row.label)), inverse: true, axisLabel: { ...axisLabel, fontFamily: theme.fontBody, fontSize: 11, color: theme.text }, axisTick: { show: false }, axisLine: { show: false } },
+      visualMap: {
+        min: 0,
+        max: maximum,
+        orient: 'horizontal',
+        left: 'center',
+        bottom: 0,
+        itemWidth: 10,
+        itemHeight: 160,
+        calculable: false,
+        text: ['busier', 'quieter'],
+        textStyle: { color: theme.subtle, fontFamily: theme.fontCode, fontSize: 10 },
+        inRange: { color: theme.heat },
+      },
+      tooltip: tooltip(theme, {
+        trigger: 'item',
+        formatter: (params: { value: number[] }) =>
+          `${shown[params.value[1]]?.label} · ${hourLabel(params.value[0])}<br/><b>${count(params.value[2])}</b> trips`,
+      }),
+      series: [
+        {
+          name: 'Trips',
+          type: 'heatmap',
+          data: cells,
+          itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 4 },
+          emphasis: { itemStyle: { borderColor: theme.text, borderWidth: 1 } },
+        },
+      ],
+    },
+    rowAt: (index) => shown[index] ?? null,
+    note: records.length > TOP_HEATMAP_PLACES ? `busiest ${TOP_HEATMAP_PLACES} of ${records.length}` : null,
+  }
+}
+
+function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+  const detail = toRecords(data).filter((row) => row.row_type === data.level)
+  const labels = detail.map((row) => String(row.label))
+  return {
+    option: {
+      ...base(theme),
+      xAxis: categoryAxis(theme, labels),
+      yAxis: [valueAxis(theme, 'Revenue', compactMoney), { ...valueAxis(theme, 'Trips', compactCount, 'right'), splitLine: { show: false } }],
+      tooltip: tooltip(theme, { trigger: 'axis' }),
+      series: [
+        {
+          name: 'Revenue',
+          type: 'bar',
+          data: detail.map((row) => row.revenue),
+          itemStyle: barStyle(theme.series[0]),
+          tooltip: { valueFormatter: (value: number) => money(value) },
+        },
+        {
+          name: 'Trips',
+          type: 'line',
+          yAxisIndex: 1,
+          data: detail.map((row) => row.trips),
+          smooth: true,
+          symbol: detail.length > 40 ? 'none' : 'circle',
+          symbolSize: 6,
+          itemStyle: { color: theme.series[1] },
+          tooltip: { valueFormatter: (value: number) => count(value) },
+        },
+      ],
+    },
+    rowAt: (index) => detail[index] ?? null,
+    note: 'subtotal rows are in the table; the chart shows the detail rows',
+  }
+}
+
+function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+  const detail = toRecords(data).filter((row) => row.row_type === 'borough_daytype')
+  const boroughs = [...new Set(detail.map((row) => String(row.borough)))]
+  const valueFor = (borough: string, dayType: string) =>
+    detail.find((row) => row.borough === borough && row.day_type === dayType)?.tip_pct ?? null
+  const label = {
+    show: true,
+    position: 'top',
+    color: theme.subtle,
+    fontFamily: theme.fontCode,
+    fontSize: 10,
+    formatter: (params: { value: number | null }) => (params.value === null ? '' : exactPercent(params.value)),
+  }
+  return {
+    option: {
+      ...base(theme),
+      xAxis: categoryAxis(theme, boroughs),
+      yAxis: valueAxis(theme, 'Tip rate', percent),
+      tooltip: tooltip(theme, {
+        trigger: 'axis',
+        valueFormatter: (value: number | null) => (value === null ? 'no trips' : exactPercent(value)),
+      }),
+      series: ['Weekday', 'Weekend'].map((dayType, index) => ({
+        name: dayType,
+        type: 'bar',
+        data: boroughs.map((borough) => valueFor(borough, dayType)),
+        itemStyle: barStyle(theme.series[index]),
+        label,
+        barGap: '15%',
+      })),
+    },
+    rowAt: () => null,
+    note: null,
+  }
+}
+
+function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+  const records = toRecords(data)
+  const boroughs = [...new Set(records.map((row) => String(row.borough)))]
+  const byPeriod = boroughs.length === 1
+  const categories = byPeriod ? [...new Set(records.map((row) => String(row.period)))] : boroughs
+  const categoryOf = (row: RowRecord) => String(byPeriod ? row.period : row.borough)
+  const rateCodes = [...new Set(records.map((row) => String(row.rate_code)))]
+
+  // Shares are recomputed from trips, so they stay correct when a borough's
+  // months are combined into one bar.
+  const trips = new Map<string, number>()
+  const totals = new Map<string, number>()
+  for (const row of records) {
+    const key = `${categoryOf(row)}|${row.rate_code}`
+    trips.set(key, (trips.get(key) ?? 0) + numberOf(row.trips))
+    totals.set(categoryOf(row), (totals.get(categoryOf(row)) ?? 0) + numberOf(row.trips))
+  }
+  const share = (category: string, rateCode: string) => {
+    const total = totals.get(category) ?? 0
+    return total === 0 ? 0 : Math.round((10000 * (trips.get(`${category}|${rateCode}`) ?? 0)) / total) / 100
+  }
+  const firstRowOf = (category: string) => records.find((row) => categoryOf(row) === category) ?? null
+
+  return {
+    option: {
+      ...base(theme),
+      grid: { left: 8, right: 8, top: 56, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      legend: { ...legend(theme), type: 'scroll', left: 0, right: 0 },
+      xAxis: categoryAxis(theme, categories, categories.length > 8 ? 35 : 0),
+      yAxis: { ...valueAxis(theme, 'Share of trips', percent), max: 100 },
+      tooltip: tooltip(theme, { trigger: 'axis', valueFormatter: exactPercent }),
+      series: rateCodes.map((rateCode, index) => ({
+        name: rateCode,
+        type: 'bar',
+        stack: 'share',
+        data: categories.map((category) => share(category, rateCode)),
+        itemStyle: { color: theme.series[index % theme.series.length] },
+        emphasis: { focus: 'series' },
+      })),
+    },
+    rowAt: (index) => (data.level === 'year' && !byPeriod ? firstRowOf(categories[index]) : null),
+    note: byPeriod ? null : data.level === 'month' ? 'each bar adds up all months in the range' : null,
+  }
+}
+
+const BUILDERS: Record<string, (data: ReportResponse, theme: ChartTheme) => ChartSpec> = {
+  drilldown: drilldownChart,
+  pivot: pivotChart,
+  rollup: rollupChart,
+  cardtip: cardtipChart,
+  rate_share: rateShareChart,
+}
+
+export function chartFor(data: ReportResponse, theme: ChartTheme): ChartSpec | null {
+  const build = BUILDERS[data.report]
+  return build ? build(data, theme) : null
+}

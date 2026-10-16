@@ -1,3 +1,4 @@
+import textwrap
 from datetime import date
 from decimal import Decimal
 
@@ -37,6 +38,7 @@ def _sum_trips(rows: list[dict]) -> dict:
 #     "totals": _sum_trips,                    # rows -> dict shown as totals
 #     "next_level": lambda level: None,        # what a click drills into
 #     "run": example.example,                  # async (connection, level, filters)
+#     "build": example.build_example,          # (level, filters) -> (sql, params)
 # }
 # Also add mock rows for it in api/mock_data.py.
 REPORTS: dict[str, dict] = {
@@ -50,6 +52,7 @@ REPORTS: dict[str, dict] = {
         "totals": _sum_trips,
         "next_level": drilldown.NEXT_LEVEL.get,
         "run": drilldown.drilldown,
+        "build": drilldown.build_drilldown,
     },
     "pivot": {
         "title": "Trips by pickup zone and hour",
@@ -61,6 +64,7 @@ REPORTS: dict[str, dict] = {
         "totals": pivot.column_totals,
         "next_level": pivot.NEXT_LEVEL.get,
         "run": pivot.pivot,
+        "build": pivot.build_pivot,
     },
     "rollup": {
         "title": "Revenue and trips by year, month and day",
@@ -72,6 +76,7 @@ REPORTS: dict[str, dict] = {
         "totals": rollup.grand_totals,
         "next_level": rollup.NEXT_LEVEL.get,
         "run": rollup.rollup,
+        "build": rollup.build_rollup,
     },
     "cardtip": {
         "title": "Card tipping by borough and weekday/weekend",
@@ -83,6 +88,7 @@ REPORTS: dict[str, dict] = {
         "totals": cardtip.grand_totals,
         "next_level": cardtip.NEXT_LEVEL.get,
         "run": cardtip.cardtip,
+        "build": cardtip.build_cardtip,
     },
     "rate_share": {
         "title": "Rate code share and average fare by borough and month",
@@ -94,6 +100,7 @@ REPORTS: dict[str, dict] = {
         "totals": rateshare.sum_trips,
         "next_level": rateshare.NEXT_LEVEL.get,
         "run": rateshare.rateshare,
+        "build": rateshare.build_rateshare,
     },
 }
 
@@ -148,6 +155,18 @@ def validate(report_id: str, level: str, filters: dict) -> None:
 
 def _json_value(value):
     return float(value) if isinstance(value, Decimal) else value
+
+
+def tidy_sql(sql: str) -> str:
+    """Drop the indentation the query builders leave, for showing the SQL."""
+    return textwrap.dedent(sql).strip()
+
+
+def json_parameters(parameters: dict) -> dict:
+    return {
+        name: value.isoformat() if isinstance(value, date) else _json_value(value)
+        for name, value in parameters.items()
+    }
 
 
 def shape_response(report_id: str, level: str, rows: list[dict]) -> dict:

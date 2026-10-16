@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 import httpx
 import pytest
+from psycopg.errors import QueryCanceled
 
 from mco1.api.main import create_app
 from mco1.config import Settings
@@ -283,3 +285,109 @@ async def test_given_report_without_a_query_when_requesting_real_mode_then_501(
 
     assert response.status_code == 501
     assert response.json() == {"detail": "Report 'example' is not implemented yet."}
+
+
+# ------------------------------------------------------ GET /api/reports/{id}/sql
+
+
+@pytest.mark.anyio
+async def test_given_filters_when_requesting_sql_then_query_and_bound_parameters(
+    validating_client: httpx.AsyncClient,
+) -> None:
+    response = await validating_client.get(
+        "/api/reports/example/sql",
+        params={"level": "payment_type", "borough": "Manhattan", "vendor": "2"},
+    )
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["report"] == "example"
+    assert body["level"] == "payment_type"
+    assert body["sql"].startswith("SELECT")
+    assert "%(borough)s" in body["sql"]
+    assert "Manhattan" not in body["sql"]
+    assert body["parameters"] == {"borough": "Manhattan", "vendor": 2}
+
+
+@pytest.mark.anyio
+async def test_given_no_level_when_requesting_sql_then_default_level_is_used(
+    validating_client: httpx.AsyncClient,
+) -> None:
+    response = await validating_client.get("/api/reports/example/sql")
+
+    assert response.status_code == 200
+    assert response.json()["level"] == "borough"
+    assert response.json()["parameters"] == {}
+
+
+@pytest.mark.anyio
+async def test_given_invalid_parameter_when_requesting_sql_then_same_400(
+    validating_client: httpx.AsyncClient,
+) -> None:
+    response = await validating_client.get(
+        "/api/reports/example/sql", params={"level": "galaxy"}
+    )
+
+    assert response.status_code == 400
+    assert "Unknown level 'galaxy'" in response.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_given_unknown_report_when_requesting_sql_then_404(
+    validating_client: httpx.AsyncClient,
+) -> None:
+    response = await validating_client.get("/api/reports/nope/sql")
+
+    assert response.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_given_report_without_a_builder_when_requesting_sql_then_501(
+    mock_client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from mco1.api import reports
+
+    without_builder = {**reports.REPORTS["example"], "build": None}
+    monkeypatch.setitem(reports.REPORTS, "example", without_builder)
+
+    response = await mock_client.get("/api/reports/example/sql")
+
+    assert response.status_code == 501
+
+
+# ------------------------------------------------------------ statement timeout
+
+
+class CancelledConnection:
+    async def execute(self, query: str, parameters: dict) -> None:
+        raise QueryCanceled("canceling statement due to statement timeout")
+
+
+class CancellingPool:
+    async def open(self, wait: bool = False) -> None:
+        return None
+
+    async def close(self) -> None:
+        return None
+
+    @asynccontextmanager
+    async def connection(self, timeout: float) -> AsyncIterator[CancelledConnection]:
+        yield CancelledConnection()
+
+
+@pytest.mark.anyio
+async def test_given_query_hits_statement_timeout_when_requesting_then_504() -> None:
+    settings = replace(
+        make_settings(UNREACHABLE_URL, mock_mode=False),
+        database_statement_timeout_milliseconds=10_000,
+    )
+    app = create_app(settings=settings, pool_factory=lambda _settings: CancellingPool())
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
+            response = await client.get("/api/reports/example")
+
+    assert response.status_code == 504
+    assert response.json() == {"detail": "The query took longer than 10 seconds."}

@@ -36,8 +36,8 @@ A course project for STADVDB (Section S40A). The goal:
 | **ETL**             | Python 3.11+, pandas, pyarrow, psycopg  |
 | **Backend**         | FastAPI + uvicorn                       |
 | **Frontend**        | Svelte + Vite (no SvelteKit)            |
-| **Styling**         | Tailwind CSS v4 + Flowbite Svelte       |
-| **Charts / Tables** | Chart.js, TanStack Table                |
+| **Styling**         | Tailwind CSS v4 + shadcn-svelte (bits-ui) |
+| **Data / Charts**   | TanStack Query, zod, Apache ECharts, TanStack Table |
 | **Python tooling**  | uv, ruff, pytest                        |
 | **JS tooling**      | Bun                                     |
 

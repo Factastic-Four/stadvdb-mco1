@@ -39,3 +39,10 @@ class ReportResponse(BaseModel):
     columns: list[str]
     rows: list[list[Any]]
     totals: dict[str, Any]
+
+
+class SqlResponse(BaseModel):
+    report: str
+    level: str
+    sql: str
+    parameters: dict[str, Any]
