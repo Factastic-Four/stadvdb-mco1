@@ -12,7 +12,7 @@ Recorded 2026-10-16T19:56:44+08:00 before the full optimization run.
 | Cores / threads | 8 cores / 16 threads |
 | RAM | 15Gi |
 | Disk | NVMe SSD (INTEL SSDPEKNU512GZ), 475G total, 360G free on /home |
-| Docker | 29.8.0, build 88096ef005 (Engine, Compose 5.5.1) |
+| Docker | 29.7.2, Docker Desktop (memory cap 14.65 GiB, 16 CPUs), as reported by `docker info` in the env check |
 | Postgres | 16.15 (Debian 16.15-1.pgdg13+2) in container mco1-db |
 
 Postgres settings (benchmark defaults): shared_buffers 256MB, work_mem 4MB, effective_cache_size 4GB, max_parallel_workers_per_gather 2, jit on.
