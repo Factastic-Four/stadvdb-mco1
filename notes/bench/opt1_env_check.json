@@ -1,0 +1,50 @@
+{
+  "os": {
+    "name": "CachyOS",
+    "system": "Linux",
+    "kernel": "7.2.4-3-cachyos",
+    "machine": "x86_64"
+  },
+  "cpu": {
+    "model": "AMD Ryzen 7 5800HS with Radeon Graphics",
+    "logical_cores": 16
+  },
+  "ram_bytes": 16127578112,
+  "ram_gib": 15.02,
+  "disk": "nvme ssd (/dev/nvme0n1p2)",
+  "python": "3.13.14",
+  "docker": {
+    "server_version": "29.7.2",
+    "docker_desktop": true,
+    "operating_system": "Docker Desktop",
+    "memory_total_bytes": 15725842432,
+    "memory_total_gib": 14.65,
+    "memory_total_meaning": "the Docker Desktop VM memory cap",
+    "cpus": 16,
+    "container_memory_limit_bytes": null,
+    "container_memory_limit": "none (the container can use all of the memory above)",
+    "container_cpu_limit": "none",
+    "running_containers": [
+      "mco1-db (postgres:16)"
+    ],
+    "root_dir": "/var/lib/docker"
+  },
+  "postgres": {
+    "version": "PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "settings": {
+      "checkpoint_timeout": "15min",
+      "effective_cache_size": "4GB",
+      "jit": "on",
+      "maintenance_work_mem": "256MB",
+      "max_parallel_workers_per_gather": "2",
+      "max_wal_size": "4GB",
+      "shared_buffers": "256MB",
+      "work_mem": "4MB"
+    },
+    "fact_trip_rows": 44697203
+  },
+  "dev_ports_listening": [],
+  "settings_differ_from_baseline": [],
+  "settings_override_used": false,
+  "checked_at": "2026-10-16T22:10:47"
+}

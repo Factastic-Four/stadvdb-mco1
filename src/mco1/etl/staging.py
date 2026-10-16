@@ -198,3 +198,19 @@ def stage_csv(conn: psycopg.Connection, csv_path: Path) -> dict[str, int]:
     create_staging_table(conn)
     label_codes = load_label_codes(conn)
     return {file.name: copy_file(conn, file, label_codes) for file in files}
+
+
+# Trips dropped off after the last day of dim_date (a pickup on 2025-12-30 that ends
+# on 2026-01-02) have no dim_date row to point at. The loader drops them before the
+# contract runs and reports the count; every other bad dropoff still fails the load.
+DELETE_DROPOFF_OUTSIDE_DIM_DATE = f"""
+    DELETE FROM {STAGING_TABLE} t
+    WHERE t.dropoff_datetime::date NOT BETWEEN
+        (SELECT min(full_date) FROM warehouse.dim_date)
+        AND (SELECT max(full_date) FROM warehouse.dim_date)
+"""
+
+
+def drop_dropoff_outside_dim_date(conn: psycopg.Connection) -> int:
+    """Delete staged rows whose dropoff date is outside dim_date. Returns the count."""
+    return conn.execute(DELETE_DROPOFF_OUTSIDE_DIM_DATE).rowcount

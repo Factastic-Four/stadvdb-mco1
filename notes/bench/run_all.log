@@ -1,0 +1,436 @@
+run_all.sh: stage=all, mode=full (5 timed runs, 3 filter sets), started 2026-10-16 19:56:48
+EXCEPT proofs always cover all 3 filter sets (none, Manhattan + card, Manhattan + March)
+Estimated time: 100 to 155 minutes (see scripts/opt/README.md for the basis)
+
+[2026-10-16 19:56:48] Step a: environment check (only mco1-db may be running)
+OS: CachyOS (kernel 7.2.4-3-cachyos)
+CPU: AMD Ryzen 7 5800HS with Radeon Graphics, 16 logical cores
+RAM: 15.02 GiB
+Disk: nvme ssd (/dev/nvme0n1p2)
+Docker: 29.7.2 (Docker Desktop)
+Docker memory: 3.57 GiB, the Docker Desktop VM memory cap, 16 CPUs
+Container memory limit: none (the container can use all of the memory above)
+Container CPU limit: none
+Postgres: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Postgres settings: checkpoint_timeout=15min, effective_cache_size=4GB, jit=on, maintenance_work_mem=256MB, max_parallel_workers_per_gather=2, max_wal_size=4GB, shared_buffers=256MB, work_mem=4MB
+fact_trip rows (live): 44,697,203
+running containers: mco1-db (postgres:16)
+dev ports listening: none
+
+[2026-10-16 19:56:51] Stage 1 setup: remove indexes and summary tables so the tables are bare
+dropped: all
+
+[2026-10-16 19:56:52] EXCEPT proof: original vs rewrite, every report, level and filter set
+OK   drilldown/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [none] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+card] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+march] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [none] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+card] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+march] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [none] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+card] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+march] from fact_trip rows 3=3  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [none] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+card] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+march] from fact_trip rows 34=34  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [none] from fact_trip rows 27=27  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+card] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+march] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [none] from fact_trip rows 53=53  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+card] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [none] from fact_trip rows 570=570  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+card] from fact_trip rows 74=74  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+
+rewrite: 33 of 33 identical, 0 different
+
+[2026-10-16 20:10:35] Stage 1 bench: original vs rewrite, default sets (none, Manhattan+card)
+drilldown/borough [none]: median ms original 6983, rewrite 5606
+drilldown/borough [borough=Manhattan;payment_type=1]: median ms original 4029, rewrite 4279
+drilldown/zone [none]: median ms original 6627, rewrite 5443
+drilldown/zone [borough=Manhattan;payment_type=1]: median ms original 4912, rewrite 4232
+drilldown/hour [none]: median ms original 6257, rewrite 5184
+drilldown/hour [borough=Manhattan;payment_type=1]: median ms original 4526, rewrite 4529
+pivot/zone [none]: median ms original 4611, rewrite 2704
+pivot/zone [borough=Manhattan;payment_type=1]: median ms original 3581, rewrite 2332
+pivot/borough [none]: median ms original 4730, rewrite 2810
+pivot/borough [borough=Manhattan;payment_type=1]: median ms original 2924, rewrite 2434
+rollup/year [none]: median ms original 15768, rewrite 3499
+rollup/year [borough=Manhattan;payment_type=1]: median ms original 11477, rewrite 6405
+rollup/month [none]: median ms original 19097, rewrite 3525
+rollup/month [borough=Manhattan;payment_type=1]: median ms original 13971, rewrite 6452
+rollup/day [none]: median ms original 24315, rewrite 3523
+rollup/day [borough=Manhattan;payment_type=1]: median ms original 16603, rewrite 6712
+cardtip/borough_daytype [none]: median ms original 15558, rewrite 8573
+cardtip/borough_daytype [borough=Manhattan;payment_type=1]: median ms original 20872, rewrite 18194
+rate_share/year [none]: median ms original 7175, rewrite 11288
+rate_share/year [borough=Manhattan;payment_type=1]: median ms original 4652, rewrite 7892
+rate_share/month [none]: median ms original 7541, rewrite 11063
+rate_share/month [borough=Manhattan;payment_type=1]: median ms original 4892, rewrite 7889
+wrote notes/bench/raw/opt1_s1_default-20261016-201035.csv
+wrote notes/bench/raw/opt1_s1_default-20261016-201035.json
+
+[2026-10-16 20:45:15] Stage 1 bench: original vs rewrite, Manhattan + March
+drilldown/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1737, rewrite 1862
+drilldown/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1853, rewrite 1752
+drilldown/hour [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1793, rewrite 1824
+pivot/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1697, rewrite 1463
+pivot/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1607, rewrite 1571
+rollup/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1893, rewrite 1777
+rollup/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2388, rewrite 1813
+rollup/day [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2729, rewrite 1848
+cardtip/borough_daytype [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 3113, rewrite 2304
+rate_share/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1915, rewrite 1927
+rate_share/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1945, rewrite 1948
+wrote notes/bench/raw/opt1_s1_month-20261016-204515.csv
+wrote notes/bench/raw/opt1_s1_month-20261016-204515.json
+
+[2026-10-16 20:49:34] Stage 1 plans: EXPLAIN (ANALYZE, BUFFERS) for original and rewrite
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_original_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_original_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_original_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_original_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_original_drilldown_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_rewrite_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_rewrite_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_rewrite_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_rewrite_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s1_rewrite_drilldown_zone.txt
+
+[2026-10-16 20:51:28] Stage 1: collect the rows
+collected stage 1: 165 rewrite rows
+
+[2026-10-16 20:51:28] Stage 2 setup: build covering indexes from schema/optimizations.sql (timed, sized)
+dropped: all
+     16.27 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_pivot
+     14.96 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_rollup
+Traceback (most recent call last):
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 540, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 527, in main
+    return apply_indexes()
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 215, in apply_indexes
+    steps = timed_statements(connection, INDEX_FILE)
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 203, in timed_statements
+    connection.execute(cast(LiteralString, statement))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/amane/Github/stadvdb-mco1/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 304, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.DiskFull: could not resize shared memory segment "/PostgreSQL.4033983208" to 268471904 bytes: No space left on device
+run_all.sh: stage=2, mode=full (5 timed runs, 3 filter sets), started 2026-10-16 21:19:03
+EXCEPT proofs always cover all 3 filter sets (none, Manhattan + card, Manhattan + March)
+Estimated time: 35 to 55 minutes (see scripts/opt/README.md for the basis)
+
+[2026-10-16 21:19:03] Step a: environment check (only mco1-db may be running)
+OS: CachyOS (kernel 7.2.4-3-cachyos)
+CPU: AMD Ryzen 7 5800HS with Radeon Graphics, 16 logical cores
+RAM: 15.02 GiB
+Disk: nvme ssd (/dev/nvme0n1p2)
+Docker: 29.7.2 (Docker Desktop)
+Docker memory: 3.57 GiB, the Docker Desktop VM memory cap, 16 CPUs
+Container memory limit: none (the container can use all of the memory above)
+Container CPU limit: none
+Postgres: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Postgres settings: checkpoint_timeout=15min, effective_cache_size=4GB, jit=on, maintenance_work_mem=256MB, max_parallel_workers_per_gather=2, max_wal_size=4GB, shared_buffers=256MB, work_mem=4MB
+fact_trip rows (live): 44,697,203
+running containers: mco1-db (postgres:16)
+dev ports listening: none
+
+[2026-10-16 21:19:04] Stage 2 setup: build covering indexes from schema/optimizations.sql (timed, sized)
+dropped: all
+     17.06 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_pivot
+     15.98 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_rollup
+Traceback (most recent call last):
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 540, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 527, in main
+    return apply_indexes()
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 215, in apply_indexes
+    steps = timed_statements(connection, INDEX_FILE)
+  File "/home/amane/Github/stadvdb-mco1/scripts/opt/tools.py", line 203, in timed_statements
+    connection.execute(cast(LiteralString, statement))
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/amane/Github/stadvdb-mco1/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 304, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.AdminShutdown: terminating connection due to administrator command
+run_all.sh: stage=2, mode=full (5 timed runs, 3 filter sets), started 2026-10-16 21:20:51
+EXCEPT proofs always cover all 3 filter sets (none, Manhattan + card, Manhattan + March)
+Estimated time: 35 to 55 minutes (see scripts/opt/README.md for the basis)
+
+[2026-10-16 21:20:51] Step a: environment check (only mco1-db may be running)
+OS: CachyOS (kernel 7.2.4-3-cachyos)
+CPU: AMD Ryzen 7 5800HS with Radeon Graphics, 16 logical cores
+RAM: 15.02 GiB
+Disk: nvme ssd (/dev/nvme0n1p2)
+Docker: 29.7.2 (Docker Desktop)
+Docker memory: 14.65 GiB, the Docker Desktop VM memory cap, 16 CPUs
+Container memory limit: none (the container can use all of the memory above)
+Container CPU limit: none
+Postgres: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Postgres settings: checkpoint_timeout=15min, effective_cache_size=4GB, jit=on, maintenance_work_mem=256MB, max_parallel_workers_per_gather=2, max_wal_size=4GB, shared_buffers=256MB, work_mem=4MB
+fact_trip rows (live): 44,697,203
+running containers: mco1-db (postgres:16)
+dev ports listening: none
+
+[2026-10-16 21:20:52] Stage 2 setup: build covering indexes from schema/optimizations.sql (timed, sized)
+dropped: all
+     24.36 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_pivot
+     43.30 s  CREATE INDEX IF NOT EXISTS ix_fact_trip_rollup
+      1.26 s  VACUUM (ANALYZE) warehouse.fact_trip
+  ix_fact_trip_pivot: 297 MB
+  ix_fact_trip_rollup: 1345 MB
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/opt1_index_build.json
+
+[2026-10-16 21:22:02] EXCEPT proof: original vs index, every report, level and filter set
+OK   drilldown/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [none] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+card] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+march] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [none] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+card] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+march] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [none] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+card] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+march] from fact_trip rows 3=3  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [none] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+card] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+march] from fact_trip rows 34=34  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [none] from fact_trip rows 27=27  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+card] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+march] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [none] from fact_trip rows 53=53  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+card] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [none] from fact_trip rows 570=570  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+card] from fact_trip rows 74=74  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+
+index: 33 of 33 identical, 0 different
+
+[2026-10-16 21:33:56] Stage 2 bench: original vs index, default sets (none, Manhattan+card)
+drilldown/borough [none]: median ms original 6699, index 5170
+drilldown/borough [borough=Manhattan;payment_type=1]: median ms original 3767, index 3994
+drilldown/zone [none]: median ms original 6315, index 5169
+drilldown/zone [borough=Manhattan;payment_type=1]: median ms original 4571, index 3904
+drilldown/hour [none]: median ms original 5925, index 4919
+drilldown/hour [borough=Manhattan;payment_type=1]: median ms original 4224, index 4265
+pivot/zone [none]: median ms original 3721, index 1330
+pivot/zone [borough=Manhattan;payment_type=1]: median ms original 3294, index 2042
+pivot/borough [none]: median ms original 4050, index 1331
+pivot/borough [borough=Manhattan;payment_type=1]: median ms original 2663, index 2108
+rollup/year [none]: median ms original 14780, index 3284
+rollup/year [borough=Manhattan;payment_type=1]: median ms original 11197, index 6130
+rollup/month [none]: median ms original 19193, index 3276
+rollup/month [borough=Manhattan;payment_type=1]: median ms original 13924, index 6119
+rollup/day [none]: median ms original 23661, index 3290
+rollup/day [borough=Manhattan;payment_type=1]: median ms original 15625, index 6166
+cardtip/borough_daytype [none]: median ms original 15236, index 7575
+cardtip/borough_daytype [borough=Manhattan;payment_type=1]: median ms original 20598, index 17365
+rate_share/year [none]: median ms original 6976, index 9288
+rate_share/year [borough=Manhattan;payment_type=1]: median ms original 4576, index 6923
+rate_share/month [none]: median ms original 7340, index 9548
+rate_share/month [borough=Manhattan;payment_type=1]: median ms original 4814, index 6923
+wrote notes/bench/raw/opt1_s2_default-20261016-213356.csv
+wrote notes/bench/raw/opt1_s2_default-20261016-213356.json
+
+[2026-10-16 22:06:25] Stage 2 bench: original vs index, Manhattan + March
+drilldown/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 781, index 886
+drilldown/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 859, index 772
+drilldown/hour [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 810, index 864
+pivot/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 705, index 506
+pivot/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 600, index 588
+rollup/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1686, index 1215
+rollup/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2054, index 1246
+rollup/day [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2386, index 1284
+cardtip/borough_daytype [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1943, index 1308
+rate_share/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 890, index 915
+rate_share/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 921, index 918
+wrote notes/bench/raw/opt1_s2_month-20261016-220625.csv
+wrote notes/bench/raw/opt1_s2_month-20261016-220625.json
+
+[2026-10-16 22:08:53] Stage 2 plans: EXPLAIN (ANALYZE, BUFFERS) for original and index
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_original_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_original_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_original_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_original_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_original_drilldown_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_index_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_index_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_index_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_index_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s2_index_drilldown_zone.txt
+
+[2026-10-16 22:10:44] Stage 2: collect the rows
+collected stage 2: 165 index rows
+
+[2026-10-16 22:10:44] Step f: build notes/bench/final_table.md
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/final_table.md
+
+[2026-10-16 22:10:44] Done in 2993s
+Estimated time: 35 to 55 minutes (see scripts/opt/README.md for the basis)
+State left behind: summary tables present if stage 3 ran, no indexes.
+Reset with: scripts/opt/drop_optimizations.sh
+run_all.sh: stage=3, mode=full (5 timed runs, 3 filter sets), started 2026-10-16 22:10:44
+EXCEPT proofs always cover all 3 filter sets (none, Manhattan + card, Manhattan + March)
+Estimated time: 35 to 55 minutes (see scripts/opt/README.md for the basis)
+
+[2026-10-16 22:10:44] Step a: environment check (only mco1-db may be running)
+OS: CachyOS (kernel 7.2.4-3-cachyos)
+CPU: AMD Ryzen 7 5800HS with Radeon Graphics, 16 logical cores
+RAM: 15.02 GiB
+Disk: nvme ssd (/dev/nvme0n1p2)
+Docker: 29.7.2 (Docker Desktop)
+Docker memory: 14.65 GiB, the Docker Desktop VM memory cap, 16 CPUs
+Container memory limit: none (the container can use all of the memory above)
+Container CPU limit: none
+Postgres: PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+Postgres settings: checkpoint_timeout=15min, effective_cache_size=4GB, jit=on, maintenance_work_mem=256MB, max_parallel_workers_per_gather=2, max_wal_size=4GB, shared_buffers=256MB, work_mem=4MB
+fact_trip rows (live): 44,697,203
+running containers: mco1-db (postgres:16)
+dev ports listening: none
+
+[2026-10-16 22:10:47] Stage 3 setup: drop the indexes, build summary tables A, then B and C (stops if B > 15M rows)
+dropped: all
+      0.00 s  DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_a
+     26.82 s  CREATE MATERIALIZED VIEW warehouse.mv_trip_a AS
+           mv_trip_a: 483,294 rows
+      0.00 s  DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_b
+     29.08 s  CREATE MATERIALIZED VIEW warehouse.mv_trip_b AS
+           mv_trip_b: 4,271,606 rows
+      0.00 s  DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_c
+     19.10 s  CREATE MATERIALIZED VIEW warehouse.mv_trip_c AS
+           mv_trip_c: 712,160 rows
+      0.16 s  ANALYZE warehouse.mv_trip_a
+      0.38 s  ANALYZE warehouse.mv_trip_b
+      0.14 s  ANALYZE warehouse.mv_trip_c
+  mv_trip_a: 483,294 rows, 43 MB
+  mv_trip_b: 4,271,606 rows, 376 MB
+  mv_trip_c: 712,160 rows, 63 MB
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/opt1_mv_build.json
+
+[2026-10-16 22:12:05] EXCEPT proof: original vs mv, every report, level and filter set
+OK   drilldown/borough [none] from mv_trip_a rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+card] from mv_trip_a rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+march] from mv_trip_a rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [none] from mv_trip_a rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+card] from mv_trip_a rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+march] from mv_trip_a rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [none] from mv_trip_b rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+card] from mv_trip_b rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+march] from mv_trip_b rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [none] from mv_trip_b rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+card] from mv_trip_b rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+march] from mv_trip_b rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [none] from mv_trip_b rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+card] from mv_trip_b rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+march] from mv_trip_b rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [none] from mv_trip_a rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+card] from mv_trip_a rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+march] from mv_trip_a rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [none] from mv_trip_a rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+card] from mv_trip_a rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+march] from mv_trip_a rows 3=3  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [none] from mv_trip_a rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+card] from mv_trip_a rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+march] from mv_trip_a rows 34=34  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [none] from mv_trip_a rows 27=27  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+card] from mv_trip_a rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+march] from mv_trip_a rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [none] from mv_trip_c rows 53=53  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+card] from mv_trip_c rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+march] from mv_trip_c rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [none] from mv_trip_c rows 570=570  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+card] from mv_trip_c rows 74=74  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+march] from mv_trip_c rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+
+mv: 33 of 33 identical, 0 different
+
+[2026-10-16 22:19:52] Stage 3 bench: original vs mv, default sets (none, Manhattan+card)
+drilldown/borough [none]: median ms original 6673, mv 62
+drilldown/borough [borough=Manhattan;payment_type=1]: median ms original 3681, mv 39
+drilldown/zone [none]: median ms original 6367, mv 62
+drilldown/zone [borough=Manhattan;payment_type=1]: median ms original 4536, mv 39
+drilldown/hour [none]: median ms original 5950, mv 414
+drilldown/hour [borough=Manhattan;payment_type=1]: median ms original 4228, mv 318
+pivot/zone [none]: median ms original 4331, mv 286
+pivot/zone [borough=Manhattan;payment_type=1]: median ms original 3325, mv 196
+pivot/borough [none]: median ms original 4456, mv 282
+pivot/borough [borough=Manhattan;payment_type=1]: median ms original 2621, mv 195
+rollup/year [none]: median ms original 14525, mv 47
+rollup/year [borough=Manhattan;payment_type=1]: median ms original 10708, mv 142
+rollup/month [none]: median ms original 19090, mv 48
+rollup/month [borough=Manhattan;payment_type=1]: median ms original 13386, mv 143
+rollup/day [none]: median ms original 23578, mv 47
+rollup/day [borough=Manhattan;payment_type=1]: median ms original 15578, mv 150
+cardtip/borough_daytype [none]: median ms original 15160, mv 202
+cardtip/borough_daytype [borough=Manhattan;payment_type=1]: median ms original 20270, mv 143
+rate_share/year [none]: median ms original 6844, mv 577
+rate_share/year [borough=Manhattan;payment_type=1]: median ms original 4358, mv 434
+rate_share/month [none]: median ms original 7217, mv 797
+rate_share/month [borough=Manhattan;payment_type=1]: median ms original 4623, mv 437
+wrote notes/bench/raw/opt1_s3_default-20261016-221953.csv
+wrote notes/bench/raw/opt1_s3_default-20261016-221953.json
+
+[2026-10-16 22:40:36] Stage 3 bench: original vs mv, Manhattan + March
+drilldown/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1414, mv 29
+drilldown/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1524, mv 29
+drilldown/hour [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1471, mv 175
+pivot/zone [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1369, mv 134
+pivot/borough [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1283, mv 131
+rollup/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1530, mv 36
+rollup/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1829, mv 39
+rollup/day [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2147, mv 38
+cardtip/borough_daytype [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 2663, mv 37
+rate_share/year [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1544, mv 77
+rate_share/month [borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31]: median ms original 1571, mv 78
+wrote notes/bench/raw/opt1_s3_month-20261016-224037.csv
+wrote notes/bench/raw/opt1_s3_month-20261016-224037.json
+
+[2026-10-16 22:42:34] Stage 3 plans: EXPLAIN (ANALYZE, BUFFERS) for original and mv
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_original_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_original_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_original_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_original_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_original_drilldown_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_mv_cardtip_borough_daytype.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_mv_rollup_day.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_mv_rate_share_month.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_mv_pivot_zone.txt
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/plans/opt1_s3_mv_drilldown_zone.txt
+
+[2026-10-16 22:43:49] Stage 3: collect the rows
+collected stage 3: 165 mv rows
+
+[2026-10-16 22:43:49] Step f: build notes/bench/final_table.md
+wrote /home/amane/Github/stadvdb-mco1/notes/bench/final_table.md
+
+[2026-10-16 22:43:49] Done in 1985s
+Estimated time: 35 to 55 minutes (see scripts/opt/README.md for the basis)
+State left behind: summary tables present if stage 3 ran, no indexes.
+Reset with: scripts/opt/drop_optimizations.sh

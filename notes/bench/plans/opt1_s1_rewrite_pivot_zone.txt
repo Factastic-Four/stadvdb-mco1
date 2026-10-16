@@ -1,0 +1,89 @@
+-- version: rewrite
+
+        WITH g AS (
+            SELECT f.pickup_location_key,
+                   f.pickup_hour_key,
+                   COUNT(*) AS trips
+            FROM warehouse.fact_trip AS f
+            
+            GROUP BY f.pickup_location_key, f.pickup_hour_key
+        )
+        SELECT l.zone AS label,
+               l.location_key AS location_key,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 0), 0)::bigint AS h00,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 1), 0)::bigint AS h01,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 2), 0)::bigint AS h02,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 3), 0)::bigint AS h03,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 4), 0)::bigint AS h04,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 5), 0)::bigint AS h05,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 6), 0)::bigint AS h06,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 7), 0)::bigint AS h07,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 8), 0)::bigint AS h08,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 9), 0)::bigint AS h09,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 10), 0)::bigint AS h10,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 11), 0)::bigint AS h11,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 12), 0)::bigint AS h12,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 13), 0)::bigint AS h13,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 14), 0)::bigint AS h14,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 15), 0)::bigint AS h15,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 16), 0)::bigint AS h16,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 17), 0)::bigint AS h17,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 18), 0)::bigint AS h18,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 19), 0)::bigint AS h19,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 20), 0)::bigint AS h20,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 21), 0)::bigint AS h21,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 22), 0)::bigint AS h22,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 23), 0)::bigint AS h23,
+               SUM(g.trips)::bigint AS total
+        FROM g
+        JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key
+        
+        GROUP BY l.location_key, l.zone
+        ORDER BY total DESC, label
+    
+
+Sort  (cost=1105518.46..1105519.12 rows=266 width=218) (actual time=3539.490..3546.151 rows=262 loops=1)
+  Sort Key: ((sum((count(*))))::bigint) DESC, l.zone
+  Sort Method: quicksort  Memory: 87kB
+  Buffers: shared hit=32490 read=743472
+  ->  GroupAggregate  (cost=1103269.18..1105507.75 rows=266 width=218) (actual time=3533.161..3546.002 rows=262 loops=1)
+        Group Key: l.location_key
+        Buffers: shared hit=32490 read=743472
+        ->  Merge Join  (cost=1103269.18..1104793.84 rows=5424 width=28) (actual time=3533.101..3544.499 rows=6177 loops=1)
+              Merge Cond: (f.pickup_location_key = l.location_key)
+              Buffers: shared hit=32490 read=743472
+              ->  Finalize GroupAggregate  (cost=1103250.80..1104652.09 rows=5424 width=12) (actual time=3533.013..3543.715 rows=6177 loops=1)
+                    Group Key: f.pickup_location_key, f.pickup_hour_key
+                    Buffers: shared hit=32485 read=743472
+                    ->  Gather Merge  (cost=1103250.80..1104516.49 rows=10848 width=12) (actual time=3532.999..3542.034 rows=18174 loops=1)
+                          Workers Planned: 2
+                          Workers Launched: 2
+                          Buffers: shared hit=32485 read=743472
+                          ->  Sort  (cost=1102250.78..1102264.34 rows=5424 width=12) (actual time=3520.186..3520.506 rows=6058 loops=3)
+                                Sort Key: f.pickup_location_key, f.pickup_hour_key
+                                Sort Method: quicksort  Memory: 429kB
+                                Buffers: shared hit=32485 read=743472
+                                Worker 0:  Sort Method: quicksort  Memory: 429kB
+                                Worker 1:  Sort Method: quicksort  Memory: 429kB
+                                ->  Partial HashAggregate  (cost=1101860.11..1101914.35 rows=5424 width=12) (actual time=3517.946..3518.543 rows=6058 loops=3)
+                                      Group Key: f.pickup_location_key, f.pickup_hour_key
+                                      Batches: 1  Memory Usage: 721kB
+                                      Buffers: shared hit=32471 read=743472
+                                      Worker 0:  Batches: 1  Memory Usage: 721kB
+                                      Worker 1:  Batches: 1  Memory Usage: 721kB
+                                      ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962181.35 rows=18623835 width=4) (actual time=0.130..1426.995 rows=14899068 loops=3)
+                                            Buffers: shared hit=32471 read=743472
+              ->  Sort  (cost=18.37..19.04 rows=266 width=18) (actual time=0.077..0.090 rows=266 loops=1)
+                    Sort Key: l.location_key
+                    Sort Method: quicksort  Memory: 37kB
+                    Buffers: shared hit=5
+                    ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=0.011..0.032 rows=266 loops=1)
+                          Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=11
+Planning Time: 0.277 ms
+JIT:
+  Functions: 28
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 1.967 ms, Inlining 95.519 ms, Optimization 106.103 ms, Emission 98.209 ms, Total 301.798 ms
+Execution Time: 3547.737 ms

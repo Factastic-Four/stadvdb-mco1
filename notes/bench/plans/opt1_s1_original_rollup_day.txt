@@ -1,0 +1,60 @@
+-- version: original
+
+        SELECT CASE GROUPING(d.year, d.month, d.day) WHEN 0 THEN 'day' WHEN 1 THEN 'month_total' WHEN 3 THEN 'year_total' WHEN 7 THEN 'grand_total' END AS row_type,
+               CASE
+               WHEN GROUPING(d.year) = 1 THEN 'All years'
+               WHEN GROUPING(d.month) = 1 THEN d.year::text
+               WHEN GROUPING(d.day) = 1
+                   THEN d.year::text || '-' || lpad(d.month::text, 2, '0')
+               ELSE d.year::text || '-' || lpad(d.month::text, 2, '0')
+                   || '-' || lpad(d.day::text, 2, '0')
+           END AS label,
+               COUNT(*) AS trips,
+               SUM(f.total_amount) AS revenue
+        FROM warehouse.fact_trip AS f
+        JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key
+        JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key
+        
+        GROUP BY ROLLUP (d.year, d.month, d.day)
+        HAVING COUNT(*) > 0
+        ORDER BY d.year, d.month, d.day
+    
+
+Sort  (cost=3025230.95..3025231.01 rows=22 width=110) (actual time=31950.636..31950.653 rows=379 loops=1)
+  Sort Key: d.year, d.month, d.day
+  Sort Method: quicksort  Memory: 48kB
+  Buffers: shared hit=32494 read=743460
+  ->  MixedAggregate  (cost=22.22..3025230.46 rows=22 width=110) (actual time=31950.155..31950.361 rows=379 loops=1)
+        Hash Key: d.year, d.month, d.day
+        Hash Key: d.year, d.month
+        Hash Key: d.year
+        Group Key: ()
+        Filter: (count(*) > 0)
+        Batches: 1  Memory Usage: 325kB
+        Buffers: shared hit=32491 read=743460
+        ->  Hash Join  (cost=22.22..1460825.60 rows=44697204 width=12) (actual time=214.568..17418.963 rows=44697203 loops=1)
+              Hash Cond: (f.pickup_date_key = d.date_key)
+              Buffers: shared hit=32491 read=743460
+              ->  Hash Join  (cost=10.98..1342125.57 rows=44697204 width=10) (actual time=0.095..11611.487 rows=44697203 loops=1)
+                    Hash Cond: (f.pickup_location_key = l.location_key)
+                    Buffers: shared hit=32488 read=743460
+                    ->  Seq Scan on fact_trip f  (cost=0.00..1222915.04 rows=44697204 width=12) (actual time=0.030..4142.632 rows=44697203 loops=1)
+                          Buffers: shared hit=32483 read=743460
+                    ->  Hash  (cost=7.66..7.66 rows=266 width=2) (actual time=0.050..0.051 rows=266 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 17kB
+                          Buffers: shared hit=5
+                          ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=2) (actual time=0.007..0.029 rows=266 loops=1)
+                                Buffers: shared hit=5
+              ->  Hash  (cost=6.66..6.66 rows=366 width=10) (actual time=214.464..214.464 rows=366 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                    Buffers: shared hit=3
+                    ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=10) (actual time=214.363..214.407 rows=366 loops=1)
+                          Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=25
+Planning Time: 0.249 ms
+JIT:
+  Functions: 27
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 1.147 ms, Inlining 9.750 ms, Optimization 116.440 ms, Emission 88.224 ms, Total 215.561 ms
+Execution Time: 31951.927 ms

@@ -1,0 +1,91 @@
+-- version: original
+
+    WITH card_trips AS (
+        SELECT COALESCE(l.borough, %(not_recorded)s) AS borough,
+               d.is_weekend,
+               f.tip_amount,
+               f.total_amount
+        FROM warehouse.fact_trip AS f
+        JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key
+        JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key
+        JOIN warehouse.dim_payment_type AS p
+            ON p.payment_type_key = f.payment_type_key
+           AND p.payment_type_name = %(card_name)s
+        
+    )
+    SELECT CASE GROUPING(borough, is_weekend)
+               WHEN 0 THEN 'borough_daytype'
+               WHEN 1 THEN 'borough_total'
+               WHEN 2 THEN 'daytype_total'
+               ELSE 'grand_total'
+           END AS row_type,
+           CASE WHEN GROUPING(borough) = 1 THEN 'All boroughs' ELSE borough END
+               AS borough,
+           CASE
+               WHEN GROUPING(is_weekend) = 1 THEN 'All days'
+               WHEN is_weekend THEN 'Weekend'
+               ELSE 'Weekday'
+           END AS day_type,
+           COUNT(*) AS trips,
+           SUM(tip_amount) AS tips,
+           ROUND(
+               100 * SUM(tip_amount) / NULLIF(SUM(total_amount - tip_amount), 0), 2
+           ) AS tip_pct
+    FROM card_trips
+    GROUP BY CUBE (borough, is_weekend)
+    HAVING COUNT(*) > 0
+    ORDER BY GROUPING(borough), borough, GROUPING(is_weekend), is_weekend
+
+
+Sort  (cost=1048713.30..1048713.33 rows=11 width=209) (actual time=16908.121..16912.676 rows=27 loops=1)
+  Sort Key: (GROUPING((COALESCE(l.borough, 'Not recorded'::character varying)))), (CASE WHEN (GROUPING((COALESCE(l.borough, 'Not recorded'::character varying))) = 1) THEN 'All boroughs'::character varying ELSE (COALESCE(l.borough, 'Not recorded'::character varying)) END), (GROUPING(d.is_weekend)), d.is_weekend
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=27467 read=748652
+  ->  MixedAggregate  (cost=1041.64..1048713.11 rows=11 width=209) (actual time=16908.031..16912.603 rows=27 loops=1)
+        Hash Key: (COALESCE(l.borough, 'Not recorded'::character varying)), d.is_weekend
+        Hash Key: (COALESCE(l.borough, 'Not recorded'::character varying))
+        Hash Key: d.is_weekend
+        Group Key: ()
+        Filter: (count(*) > 0)
+        Batches: 1  Memory Usage: 72kB
+        Buffers: shared hit=27456 read=748652
+        ->  Gather  (cost=1041.64..1036791.25 rows=238419 width=44) (actual time=286.290..2049.673 rows=30742213 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=27456 read=748652
+              ->  Hash Join  (cost=41.65..1011949.35 rows=99341 width=44) (actual time=231.434..6180.674 rows=10247404 loops=3)
+                    Hash Cond: (f.pickup_date_key = d.date_key)
+                    Buffers: shared hit=27456 read=748652
+                    ->  Hash Join  (cost=30.41..1011674.33 rows=99341 width=47) (actual time=0.205..4706.577 rows=10247404 loops=3)
+                          Hash Cond: (f.pickup_location_key = l.location_key)
+                          Buffers: shared hit=27332 read=748651
+                          ->  Hash Join  (cost=19.43..1011398.43 rows=99341 width=17) (actual time=0.062..3422.569 rows=10247404 loops=3)
+                                Hash Cond: (f.payment_type_key = p.payment_type_key)
+                                Buffers: shared hit=27300 read=748646
+                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=19) (actual time=0.032..1319.314 rows=14899068 loops=3)
+                                      Buffers: shared hit=27298 read=748645
+                                ->  Hash  (cost=19.38..19.38 rows=4 width=2) (actual time=0.020..0.021 rows=1 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                      Buffers: shared hit=2 read=1
+                                      ->  Seq Scan on dim_payment_type p  (cost=0.00..19.38 rows=4 width=2) (actual time=0.017..0.018 rows=1 loops=3)
+                                            Filter: ((payment_type_name)::text = 'Credit card'::text)
+                                            Rows Removed by Filter: 7
+                                            Buffers: shared hit=2 read=1
+                          ->  Hash  (cost=7.66..7.66 rows=266 width=34) (actual time=0.097..0.098 rows=266 loops=3)
+                                Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                                Buffers: shared hit=10 read=5
+                                ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=34) (actual time=0.030..0.069 rows=266 loops=3)
+                                      Buffers: shared hit=10 read=5
+                    ->  Hash  (cost=6.66..6.66 rows=366 width=5) (actual time=231.136..231.137 rows=366 loops=3)
+                          Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                          Buffers: shared hit=8 read=1
+                          ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=5) (actual time=231.018..231.073 rows=366 loops=3)
+                                Buffers: shared hit=8 read=1
+Planning:
+  Buffers: shared hit=340 read=58
+Planning Time: 1.432 ms
+JIT:
+  Functions: 93
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 3.800 ms, Inlining 149.153 ms, Optimization 322.297 ms, Emission 221.666 ms, Total 696.916 ms
+Execution Time: 16928.406 ms

@@ -1,0 +1,69 @@
+{
+  "label": "opt1_s3_default",
+  "started_at": "2026-10-16T22:19:53+08:00",
+  "runs_per_query": 5,
+  "warm_up_runs": 1,
+  "machine": {
+    "platform": "CachyOS",
+    "os": {
+      "name": "CachyOS",
+      "system": "Linux",
+      "kernel": "7.2.4-3-cachyos",
+      "machine": "x86_64"
+    },
+    "cpu_model": "AMD Ryzen 7 5800HS with Radeon Graphics",
+    "cpu_count": 16,
+    "ram_gib": 15.02,
+    "memory_gb": 15.02,
+    "disk": "nvme ssd (/dev/nvme0n1p2)",
+    "python": "3.13.14"
+  },
+  "postgres": {
+    "version": "PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "settings": {
+      "shared_buffers": "256MB",
+      "work_mem": "4MB",
+      "effective_cache_size": "4GB",
+      "maintenance_work_mem": "256MB",
+      "max_parallel_workers_per_gather": "2",
+      "jit": "on"
+    }
+  },
+  "data": {
+    "fact_trip_rows": 44697203,
+    "first_pickup_date_key": 20250101,
+    "last_pickup_date_key": 20251231
+  },
+  "docker": {
+    "server_version": "29.7.2",
+    "docker_desktop": true,
+    "operating_system": "Docker Desktop",
+    "memory_total_bytes": 15725842432,
+    "memory_total_gib": 14.65,
+    "memory_total_meaning": "the Docker Desktop VM memory cap",
+    "cpus": 16,
+    "container_memory_limit_bytes": null,
+    "container_memory_limit": "none (the container can use all of the memory above)",
+    "container_cpu_limit": "none",
+    "running_containers": [
+      "mco1-db (postgres:16)"
+    ],
+    "root_dir": "/var/lib/docker"
+  },
+  "git": {
+    "commit": "2e7b960",
+    "uncommitted_changes": true
+  },
+  "quick": false,
+  "interleaved_versions": [
+    "original",
+    "mv"
+  ],
+  "filter_sets": [
+    "none",
+    "borough=Manhattan;payment_type=1"
+  ],
+  "skipped_reports": [],
+  "failures": [],
+  "command": "tests/bench.py --interleave --versions original,mv --label opt1_s3_default --out-dir notes/bench/raw"
+}

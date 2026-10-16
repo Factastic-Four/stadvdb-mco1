@@ -1,0 +1,61 @@
+{
+  "steps": [
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_a",
+      "seconds": 0.0
+    },
+    {
+      "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_a AS",
+      "seconds": 26.82
+    },
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_b",
+      "seconds": 0.0
+    },
+    {
+      "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_b AS",
+      "seconds": 29.08
+    },
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_c",
+      "seconds": 0.0
+    },
+    {
+      "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_c AS",
+      "seconds": 19.1
+    },
+    {
+      "statement": "ANALYZE warehouse.mv_trip_a",
+      "seconds": 0.16
+    },
+    {
+      "statement": "ANALYZE warehouse.mv_trip_b",
+      "seconds": 0.38
+    },
+    {
+      "statement": "ANALYZE warehouse.mv_trip_c",
+      "seconds": 0.14
+    }
+  ],
+  "view_sizes": {
+    "mv_trip_a": {
+      "bytes": 45096960,
+      "pretty": "43 MB",
+      "rows": 483294
+    },
+    "mv_trip_b": {
+      "bytes": 393748480,
+      "pretty": "376 MB",
+      "rows": 4271606
+    },
+    "mv_trip_c": {
+      "bytes": 66068480,
+      "pretty": "63 MB",
+      "rows": 712160
+    }
+  },
+  "fact_trip": {
+    "bytes": 7362289664,
+    "pretty": "7021 MB"
+  }
+}

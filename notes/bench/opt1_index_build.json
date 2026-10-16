@@ -1,0 +1,30 @@
+{
+  "steps": [
+    {
+      "statement": "CREATE INDEX IF NOT EXISTS ix_fact_trip_pivot",
+      "seconds": 24.36
+    },
+    {
+      "statement": "CREATE INDEX IF NOT EXISTS ix_fact_trip_rollup",
+      "seconds": 43.3
+    },
+    {
+      "statement": "VACUUM (ANALYZE) warehouse.fact_trip",
+      "seconds": 1.26
+    }
+  ],
+  "index_sizes": {
+    "ix_fact_trip_pivot": {
+      "bytes": 311099392,
+      "pretty": "297 MB"
+    },
+    "ix_fact_trip_rollup": {
+      "bytes": 1409884160,
+      "pretty": "1345 MB"
+    }
+  },
+  "fact_trip": {
+    "bytes": 9083273216,
+    "pretty": "8662 MB"
+  }
+}

@@ -1,0 +1,77 @@
+-- version: original
+
+        SELECT l.zone AS label,
+               l.location_key AS location_key,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 0) AS h00,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 1) AS h01,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 2) AS h02,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 3) AS h03,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 4) AS h04,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 5) AS h05,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 6) AS h06,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 7) AS h07,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 8) AS h08,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 9) AS h09,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 10) AS h10,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 11) AS h11,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 12) AS h12,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 13) AS h13,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 14) AS h14,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 15) AS h15,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 16) AS h16,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 17) AS h17,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 18) AS h18,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 19) AS h19,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 20) AS h20,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 21) AS h21,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 22) AS h22,
+               COUNT(*) FILTER (WHERE f.pickup_hour_key = 23) AS h23,
+               COUNT(*) AS total
+        FROM warehouse.fact_trip AS f
+        JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key
+        
+        GROUP BY l.location_key, l.zone
+        ORDER BY total DESC, label
+    
+
+Sort  (cost=3341330.13..3341330.80 rows=266 width=218) (actual time=6076.059..6081.090 rows=262 loops=1)
+  Sort Key: (count(*)) DESC, l.zone
+  Sort Method: quicksort  Memory: 87kB
+  Buffers: shared hit=18632 read=757340
+  ->  Finalize GroupAggregate  (cost=3341220.11..3341319.42 rows=266 width=218) (actual time=6075.393..6080.934 rows=262 loops=1)
+        Group Key: l.location_key
+        Buffers: shared hit=18632 read=757340
+        ->  Gather Merge  (cost=3341220.11..3341282.18 rows=532 width=218) (actual time=6075.362..6080.521 rows=786 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=18632 read=757340
+              ->  Sort  (cost=3340220.09..3340220.75 rows=266 width=218) (actual time=6062.685..6062.703 rows=262 loops=3)
+                    Sort Key: l.location_key
+                    Sort Method: quicksort  Memory: 87kB
+                    Buffers: shared hit=18632 read=757340
+                    Worker 0:  Sort Method: quicksort  Memory: 87kB
+                    Worker 1:  Sort Method: quicksort  Memory: 87kB
+                    ->  Partial HashAggregate  (cost=3340206.71..3340209.37 rows=266 width=218) (actual time=6062.513..6062.574 rows=262 loops=3)
+                          Group Key: l.location_key
+                          Batches: 1  Memory Usage: 285kB
+                          Buffers: shared hit=18618 read=757340
+                          Worker 0:  Batches: 1  Memory Usage: 285kB
+                          Worker 1:  Batches: 1  Memory Usage: 285kB
+                          ->  Hash Join  (cost=10.98..1011892.71 rows=18626512 width=20) (actual time=171.334..3462.560 rows=14899068 loops=3)
+                                Hash Cond: (f.pickup_location_key = l.location_key)
+                                Buffers: shared hit=18618 read=757340
+                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=4) (actual time=0.032..1256.782 rows=14899068 loops=3)
+                                      Buffers: shared hit=18603 read=757340
+                                ->  Hash  (cost=7.66..7.66 rows=266 width=18) (actual time=171.284..171.285 rows=266 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                      Buffers: shared hit=15
+                                      ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=171.191..171.229 rows=266 loops=3)
+                                            Buffers: shared hit=15
+Planning:
+  Buffers: shared hit=13 read=1
+Planning Time: 0.315 ms
+JIT:
+  Functions: 48
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 4.152 ms, Inlining 92.401 ms, Optimization 210.688 ms, Emission 210.566 ms, Total 517.807 ms
+Execution Time: 6082.834 ms

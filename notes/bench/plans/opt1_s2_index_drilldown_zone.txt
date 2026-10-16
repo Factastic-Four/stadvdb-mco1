@@ -1,0 +1,72 @@
+-- version: index
+
+        WITH g AS (
+            SELECT f.pickup_location_key,
+                   COUNT(*) AS trips,
+                   SUM(f.fare_amount) AS fare_sum,
+                   COUNT(f.fare_amount) AS fare_count,
+                   SUM(f.tip_amount) AS tip_sum,
+                   SUM(f.total_amount - f.tip_amount) AS base_sum
+            FROM warehouse.fact_trip AS f
+            
+            GROUP BY f.pickup_location_key
+        )
+        SELECT l.zone AS label,
+               l.location_key AS location_key,
+           SUM(g.trips)::bigint AS trips,
+               ROUND(SUM(g.fare_sum) / NULLIF(SUM(g.fare_count), 0), 2) AS avg_fare,
+               ROUND(
+                   100 * SUM(g.tip_sum) / NULLIF(SUM(g.base_sum), 0), 2
+               ) AS tip_pct
+        FROM g
+        JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key
+        
+        GROUP BY l.location_key, l.zone
+        ORDER BY trips DESC, label
+    
+
+Sort  (cost=1289298.86..1289299.43 rows=227 width=90) (actual time=5963.381..5966.766 rows=262 loops=1)
+  Sort Key: ((sum((count(*))))::bigint) DESC, l.zone
+  Sort Method: quicksort  Memory: 42kB
+  Buffers: shared hit=19 read=775943
+  ->  GroupAggregate  (cost=1289203.33..1289289.98 rows=227 width=90) (actual time=5962.038..5966.690 rows=262 loops=1)
+        Group Key: l.location_key
+        Buffers: shared hit=19 read=775943
+        ->  Merge Join  (cost=1289203.33..1289276.92 rows=227 width=130) (actual time=5962.015..5966.286 rows=262 loops=1)
+              Merge Cond: (f.pickup_location_key = l.location_key)
+              Buffers: shared hit=19 read=775943
+              ->  Finalize GroupAggregate  (cost=1289184.96..1289252.11 rows=227 width=114) (actual time=5961.914..5966.107 rows=262 loops=1)
+                    Group Key: f.pickup_location_key
+                    Buffers: shared hit=14 read=775943
+                    ->  Gather Merge  (cost=1289184.96..1289237.93 rows=454 width=114) (actual time=5961.884..5965.384 rows=785 loops=1)
+                          Workers Planned: 2
+                          Workers Launched: 2
+                          Buffers: shared hit=14 read=775943
+                          ->  Sort  (cost=1288184.93..1288185.50 rows=227 width=114) (actual time=5949.405..5949.421 rows=262 loops=3)
+                                Sort Key: f.pickup_location_key
+                                Sort Method: quicksort  Memory: 90kB
+                                Buffers: shared hit=14 read=775943
+                                Worker 0:  Sort Method: quicksort  Memory: 90kB
+                                Worker 1:  Sort Method: quicksort  Memory: 90kB
+                                ->  Partial HashAggregate  (cost=1288172.08..1288176.05 rows=227 width=114) (actual time=5949.209..5949.326 rows=262 loops=3)
+                                      Group Key: f.pickup_location_key
+                                      Batches: 1  Memory Usage: 557kB
+                                      Buffers: shared read=775943
+                                      Worker 0:  Batches: 1  Memory Usage: 557kB
+                                      Worker 1:  Batches: 1  Memory Usage: 557kB
+                                      ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=19) (actual time=0.032..1359.437 rows=14899068 loops=3)
+                                            Buffers: shared read=775943
+              ->  Sort  (cost=18.37..19.04 rows=266 width=18) (actual time=0.090..0.103 rows=266 loops=1)
+                    Sort Key: l.location_key
+                    Sort Method: quicksort  Memory: 37kB
+                    Buffers: shared hit=5
+                    ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=0.014..0.039 rows=266 loops=1)
+                          Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=2
+Planning Time: 0.183 ms
+JIT:
+  Functions: 31
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 2.365 ms, Inlining 106.107 ms, Optimization 192.389 ms, Emission 139.349 ms, Total 440.210 ms
+Execution Time: 5967.983 ms

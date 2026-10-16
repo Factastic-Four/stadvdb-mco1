@@ -12,7 +12,11 @@ from mco1.etl.contract import enforce_contract
 from mco1.etl.database import connect_when_ready, database_url
 from mco1.etl.fact import is_synthetic, print_summary, replace_facts
 from mco1.etl.schema import ensure_schema, load_dimensions
-from mco1.etl.staging import find_csv_files, stage_csv
+from mco1.etl.staging import (
+    drop_dropoff_outside_dim_date,
+    find_csv_files,
+    stage_csv,
+)
 
 DEFAULT_CSV = "data/clean"
 
@@ -37,12 +41,14 @@ def run(csv_path: Path, url: str | None = None) -> None:
     print(ensure_schema(conn))
     print(f"Dimensions ready ({load_dimensions(conn)} zones).")
     rows_per_file = stage_csv(conn, csv_path)
-    csv_rows = sum(rows_per_file.values())
-    print(f"Staged {csv_rows:,} rows from {len(rows_per_file)} file(s).")
+    staged_rows = sum(rows_per_file.values())
+    print(f"Staged {staged_rows:,} rows from {len(rows_per_file)} file(s).")
+    dropped = drop_dropoff_outside_dim_date(conn)
+    csv_rows = staged_rows - dropped
     enforce_contract(conn)
     synthetic = is_synthetic(find_csv_files(csv_path))
     loaded = replace_facts(conn, csv_rows, synthetic)
-    print_summary(conn, csv_rows, loaded, synthetic)
+    print_summary(conn, csv_rows, loaded, synthetic, dropped)
     seconds = time.perf_counter() - started
     conn.close()
     print(f"Done in {seconds:.1f}s ({loaded / seconds:,.0f} rows/s).")

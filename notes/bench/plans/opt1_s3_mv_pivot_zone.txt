@@ -1,0 +1,85 @@
+-- version: mv
+
+        WITH g AS (
+            SELECT f.pickup_location_key,
+                   f.pickup_hour_key,
+                   SUM(f.trips) AS trips
+            FROM warehouse.mv_trip_b AS f
+            
+            GROUP BY f.pickup_location_key, f.pickup_hour_key
+        )
+        SELECT l.zone AS label,
+               l.location_key AS location_key,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 0), 0)::bigint AS h00,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 1), 0)::bigint AS h01,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 2), 0)::bigint AS h02,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 3), 0)::bigint AS h03,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 4), 0)::bigint AS h04,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 5), 0)::bigint AS h05,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 6), 0)::bigint AS h06,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 7), 0)::bigint AS h07,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 8), 0)::bigint AS h08,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 9), 0)::bigint AS h09,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 10), 0)::bigint AS h10,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 11), 0)::bigint AS h11,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 12), 0)::bigint AS h12,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 13), 0)::bigint AS h13,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 14), 0)::bigint AS h14,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 15), 0)::bigint AS h15,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 16), 0)::bigint AS h16,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 17), 0)::bigint AS h17,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 18), 0)::bigint AS h18,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 19), 0)::bigint AS h19,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 20), 0)::bigint AS h20,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 21), 0)::bigint AS h21,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 22), 0)::bigint AS h22,
+               COALESCE(SUM(g.trips) FILTER (WHERE g.pickup_hour_key = 23), 0)::bigint AS h23,
+               SUM(g.trips)::bigint AS total
+        FROM g
+        JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key
+        
+        GROUP BY l.location_key, l.zone
+        ORDER BY total DESC, label
+    
+
+Sort  (cost=83209.10..83209.76 rows=266 width=218) (actual time=350.400..350.498 rows=262 loops=1)
+  Sort Key: ((sum((sum(f.trips))))::bigint) DESC, l.zone
+  Sort Method: quicksort  Memory: 87kB
+  Buffers: shared hit=20 read=48063
+  ->  GroupAggregate  (cost=80681.05..83198.39 rows=266 width=218) (actual time=339.185..350.350 rows=262 loops=1)
+        Group Key: l.location_key
+        Buffers: shared hit=20 read=48063
+        ->  Merge Join  (cost=80681.05..82412.48 rows=6000 width=52) (actual time=339.105..347.234 rows=6177 loops=1)
+              Merge Cond: (f.pickup_location_key = l.location_key)
+              Buffers: shared hit=20 read=48063
+              ->  Finalize GroupAggregate  (cost=80662.67..82257.77 rows=6000 width=36) (actual time=339.014..346.346 rows=6177 loops=1)
+                    Group Key: f.pickup_location_key, f.pickup_hour_key
+                    Buffers: shared hit=15 read=48063
+                    ->  Gather Merge  (cost=80662.67..82062.77 rows=12000 width=36) (actual time=339.004..341.689 rows=18178 loops=1)
+                          Workers Planned: 2
+                          Workers Launched: 2
+                          Buffers: shared hit=15 read=48063
+                          ->  Sort  (cost=79662.65..79677.65 rows=6000 width=36) (actual time=336.779..337.125 rows=6059 loops=3)
+                                Sort Key: f.pickup_location_key, f.pickup_hour_key
+                                Sort Method: quicksort  Memory: 528kB
+                                Buffers: shared hit=15 read=48063
+                                Worker 0:  Sort Method: quicksort  Memory: 527kB
+                                Worker 1:  Sort Method: quicksort  Memory: 528kB
+                                ->  Partial HashAggregate  (cost=79211.13..79286.13 rows=6000 width=36) (actual time=334.075..335.050 rows=6059 loops=3)
+                                      Group Key: f.pickup_location_key, f.pickup_hour_key
+                                      Batches: 1  Memory Usage: 1233kB
+                                      Buffers: shared hit=1 read=48063
+                                      Worker 0:  Batches: 1  Memory Usage: 1233kB
+                                      Worker 1:  Batches: 1  Memory Usage: 1233kB
+                                      ->  Parallel Seq Scan on mv_trip_b f  (cost=0.00..65862.36 rows=1779836 width=12) (actual time=0.025..105.492 rows=1423869 loops=3)
+                                            Buffers: shared hit=1 read=48063
+              ->  Sort  (cost=18.37..19.04 rows=266 width=18) (actual time=0.087..0.102 rows=266 loops=1)
+                    Sort Key: l.location_key
+                    Sort Method: quicksort  Memory: 37kB
+                    Buffers: shared hit=5
+                    ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=0.010..0.038 rows=266 loops=1)
+                          Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.318 ms
+Execution Time: 350.627 ms

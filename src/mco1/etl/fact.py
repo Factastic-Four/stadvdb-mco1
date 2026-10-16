@@ -107,10 +107,15 @@ def replace_facts(conn: psycopg.Connection, csv_rows: int, synthetic: bool) -> i
 
 
 def print_summary(
-    conn: psycopg.Connection, csv_rows: int, loaded: int, synthetic: bool
+    conn: psycopg.Connection,
+    csv_rows: int,
+    loaded: int,
+    synthetic: bool,
+    dropped: int = 0,
 ) -> None:
     if synthetic:
         print("*** SYNTHETIC DATA: do not benchmark or report numbers from this. ***")
+    print(f"dropped at load: {dropped:,} rows, dropoff outside dim_date")
     print(f"Rows in CSV = rows in fact_trip: {csv_rows:,} = {loaded:,}")
     print("No foreign key errors (all foreign keys were re-checked after the insert).")
     print("Pickups per month:")

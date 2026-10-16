@@ -1,0 +1,57 @@
+-- version: original
+
+        SELECT l.zone AS label,
+               l.location_key AS location_key,
+               COUNT(*) AS trips,
+               ROUND(AVG(f.fare_amount), 2) AS avg_fare,
+               ROUND(
+        100 * SUM(f.tip_amount) / NULLIF(SUM(f.total_amount - f.tip_amount), 0), 2
+    ) AS tip_pct
+        FROM warehouse.fact_trip AS f
+        JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key
+        
+        GROUP BY l.location_key, l.zone
+        ORDER BY trips DESC, label
+    
+
+Sort  (cost=1292323.13..1292323.79 rows=266 width=90) (actual time=8470.193..8477.698 rows=262 loops=1)
+  Sort Key: (count(*)) DESC, l.zone
+  Sort Method: quicksort  Memory: 42kB
+  Buffers: shared hit=32484 read=743488
+  ->  Finalize GroupAggregate  (cost=1292231.72..1292312.42 rows=266 width=90) (actual time=8469.260..8477.627 rows=262 loops=1)
+        Group Key: l.location_key
+        Buffers: shared hit=32484 read=743488
+        ->  Gather Merge  (cost=1292231.72..1292293.80 rows=532 width=122) (actual time=8469.235..8476.856 rows=786 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=32484 read=743488
+              ->  Sort  (cost=1291231.70..1291232.37 rows=266 width=122) (actual time=8456.435..8456.454 rows=262 loops=3)
+                    Sort Key: l.location_key
+                    Sort Method: quicksort  Memory: 90kB
+                    Buffers: shared hit=32484 read=743488
+                    Worker 0:  Sort Method: quicksort  Memory: 90kB
+                    Worker 1:  Sort Method: quicksort  Memory: 90kB
+                    ->  Partial HashAggregate  (cost=1291216.33..1291220.99 rows=266 width=122) (actual time=8456.246..8456.366 rows=262 loops=3)
+                          Group Key: l.location_key
+                          Batches: 1  Memory Usage: 541kB
+                          Buffers: shared hit=32470 read=743488
+                          Worker 0:  Batches: 1  Memory Usage: 541kB
+                          Worker 1:  Batches: 1  Memory Usage: 541kB
+                          ->  Hash Join  (cost=10.98..1011858.81 rows=18623835 width=35) (actual time=174.549..4557.154 rows=14899068 loops=3)
+                                Hash Cond: (f.pickup_location_key = l.location_key)
+                                Buffers: shared hit=32470 read=743488
+                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962181.35 rows=18623835 width=19) (actual time=0.085..1463.522 rows=14899068 loops=3)
+                                      Buffers: shared hit=32455 read=743488
+                                ->  Hash  (cost=7.66..7.66 rows=266 width=18) (actual time=174.446..174.447 rows=266 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                      Buffers: shared hit=15
+                                      ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=174.354..174.399 rows=266 loops=3)
+                                            Buffers: shared hit=15
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.180 ms
+JIT:
+  Functions: 48
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 2.729 ms, Inlining 107.981 ms, Optimization 240.757 ms, Emission 174.402 ms, Total 525.869 ms
+Execution Time: 8478.868 ms

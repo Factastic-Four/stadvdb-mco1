@@ -234,11 +234,6 @@ HARD_VIOLATIONS = {
         "pickup_datetime date exists in dim_date",
         "2024-12-31",
     ),
-    "dropoff after 2026-01-01": (
-        with_row(0, lpep_dropoff_datetime="2026-01-02 00:10:00"),
-        "dropoff_datetime date exists in dim_date",
-        "2026-01-02",
-    ),
     "a month is missing": (
         [r for i, r in enumerate(CLEAN) if i != 2],
         "all 12 pickup months present",
@@ -266,6 +261,42 @@ def test_given_hard_violation_when_loading_then_rejected_and_nothing_loaded(
     assert f"FAIL  {rule}" in output.out
     assert f"value={value}" in output.out
     assert "Nothing was loaded" in output.err
+    assert fact_count(etl_database) == 0
+
+
+def test_given_dropoff_after_dim_date_when_loading_then_row_is_dropped_and_counted(
+    etl_database, tmp_path, capsys
+):
+    rows = CLEAN + [trip(12, 30, lpep_dropoff_datetime="2026-01-02 12:00:00")]
+    path = write_csv(tmp_path / "g.csv", rows)
+
+    assert run_load(etl_database, path) == 0
+
+    assert fact_count(etl_database) == len(CLEAN)
+    output = capsys.readouterr().out
+    assert "dropped at load: 1 rows, dropoff outside dim_date" in output
+
+
+def test_given_normal_trips_when_loading_then_none_are_dropped(
+    etl_database, tmp_path, capsys
+):
+    assert run_load(etl_database, write_csv(tmp_path / "g.csv", CLEAN)) == 0
+
+    assert fact_count(etl_database) == len(CLEAN)
+    assert (
+        "dropped at load: 0 rows, dropoff outside dim_date" in capsys.readouterr().out
+    )
+
+
+def test_given_late_dropoff_and_unknown_zone_when_loading_then_zone_still_fails(
+    etl_database, tmp_path, capsys
+):
+    rows = with_row(0, PULocationID=999)
+    rows.append(trip(12, 30, lpep_dropoff_datetime="2026-01-02 12:00:00"))
+
+    assert run_load(etl_database, write_csv(tmp_path / "g.csv", rows)) == 1
+
+    assert "FAIL  PULocationID exists in dim_location" in capsys.readouterr().out
     assert fact_count(etl_database) == 0
 
 

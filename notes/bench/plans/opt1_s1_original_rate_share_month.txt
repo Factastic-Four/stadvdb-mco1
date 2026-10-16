@@ -1,0 +1,81 @@
+-- version: original
+
+        SELECT l.borough AS borough,
+               d.year::text || '-' || lpad(d.month::text, 2, '0') AS period,
+               r.rate_code_name AS rate_code,
+               COUNT(*) AS trips,
+               ROUND(
+                   100.0 * COUNT(*)
+                   / SUM(COUNT(*)) OVER (PARTITION BY l.borough, d.year, d.month),
+                   2
+               ) AS share,
+               ROUND(AVG(f.fare_amount), 2) AS avg_fare
+        FROM warehouse.fact_trip AS f
+        JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key
+        JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key
+        JOIN warehouse.dim_rate_code AS r ON r.rate_code_key = f.rate_code_key
+        
+        GROUP BY l.borough, d.year, d.month, r.rate_code_key, r.rate_code_name
+        ORDER BY l.borough, d.year, d.month, trips DESC, r.rate_code_name
+    
+
+Incremental Sort  (cost=5060895.90..5113712.69 rows=136080 width=216) (actual time=11383.304..11391.891 rows=570 loops=1)
+  Sort Key: l.borough, d.year, d.month, (count(*)) DESC, r.rate_code_name
+  Presorted Key: l.borough, d.year, d.month
+  Full-sort Groups: 17  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+  Buffers: shared hit=32503 read=743522
+  ->  WindowAgg  (cost=5060658.18..5105680.19 rows=136080 width=216) (actual time=11383.147..11391.373 rows=570 loops=1)
+        Buffers: shared hit=32500 read=743522
+        ->  Finalize GroupAggregate  (cost=5060658.18..5098876.19 rows=136080 width=152) (actual time=11383.113..11390.838 rows=570 loops=1)
+              Group Key: l.borough, d.year, d.month, r.rate_code_key
+              Buffers: shared hit=32500 read=743522
+              ->  Gather Merge  (cost=5060658.18..5092412.39 rows=272160 width=152) (actual time=11383.092..11390.129 rows=1612 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=32500 read=743522
+                    ->  Sort  (cost=5059658.15..5059998.35 rows=136080 width=152) (actual time=11369.941..11369.976 rows=537 loops=3)
+                          Sort Key: l.borough, d.year, d.month, r.rate_code_key
+                          Sort Method: quicksort  Memory: 95kB
+                          Buffers: shared hit=32500 read=743522
+                          Worker 0:  Sort Method: quicksort  Memory: 93kB
+                          Worker 1:  Sort Method: quicksort  Memory: 94kB
+                          ->  Partial HashAggregate  (cost=4381375.35..5037820.55 rows=136080 width=152) (actual time=11369.322..11369.524 rows=537 loops=3)
+                                Group Key: l.borough, d.year, d.month, r.rate_code_key
+                                Planned Partitions: 8  Batches: 1  Memory Usage: 657kB
+                                Buffers: shared hit=32470 read=743522
+                                Worker 0:  Batches: 1  Memory Usage: 657kB
+                                Worker 1:  Batches: 1  Memory Usage: 657kB
+                                ->  Hash Join  (cost=46.39..1110564.32 rows=18623835 width=118) (actual time=222.259..8274.793 rows=14899068 loops=3)
+                                      Hash Cond: (f.rate_code_key = r.rate_code_key)
+                                      Buffers: shared hit=32470 read=743522
+                                      ->  Hash Join  (cost=22.22..1061323.71 rows=18623835 width=20) (actual time=0.274..6014.940 rows=14899068 loops=3)
+                                            Hash Cond: (f.pickup_date_key = d.date_key)
+                                            Buffers: shared hit=32467 read=743522
+                                            ->  Hash Join  (cost=10.98..1011858.81 rows=18623835 width=20) (actual time=0.120..3998.962 rows=14899068 loops=3)
+                                                  Hash Cond: (f.pickup_location_key = l.location_key)
+                                                  Buffers: shared hit=32436 read=743522
+                                                  ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962181.35 rows=18623835 width=14) (actual time=0.033..1486.449 rows=14899068 loops=3)
+                                                        Buffers: shared hit=32421 read=743522
+                                                  ->  Hash  (cost=7.66..7.66 rows=266 width=10) (actual time=0.076..0.077 rows=266 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                                                        Buffers: shared hit=15
+                                                        ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=10) (actual time=0.014..0.047 rows=266 loops=3)
+                                                              Buffers: shared hit=15
+                                            ->  Hash  (cost=6.66..6.66 rows=366 width=8) (actual time=0.100..0.100 rows=366 loops=3)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                                  Buffers: shared hit=9
+                                                  ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=8) (actual time=0.032..0.061 rows=366 loops=3)
+                                                        Buffers: shared hit=9
+                                      ->  Hash  (cost=16.30..16.30 rows=630 width=100) (actual time=221.969..221.970 rows=8 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on dim_rate_code r  (cost=0.00..16.30 rows=630 width=100) (actual time=221.946..221.952 rows=8 loops=3)
+                                                  Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=59 read=2
+Planning Time: 0.597 ms
+JIT:
+  Functions: 101
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 3.684 ms, Inlining 105.301 ms, Optimization 320.421 ms, Emission 240.240 ms, Total 669.647 ms
+Execution Time: 11393.512 ms

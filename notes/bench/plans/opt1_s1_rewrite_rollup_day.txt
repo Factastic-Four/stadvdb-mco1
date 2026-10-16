@@ -1,0 +1,80 @@
+-- version: rewrite
+
+        WITH g AS (
+            SELECT f.pickup_date_key,
+                   COUNT(*) AS trips,
+                   SUM(f.total_amount) AS revenue
+            FROM warehouse.fact_trip AS f
+            
+            GROUP BY f.pickup_date_key
+        )
+        SELECT CASE GROUPING(d.year, d.month, d.day) WHEN 0 THEN 'day' WHEN 1 THEN 'month_total' WHEN 3 THEN 'year_total' WHEN 7 THEN 'grand_total' END AS row_type,
+               CASE
+               WHEN GROUPING(d.year) = 1 THEN 'All years'
+               WHEN GROUPING(d.month) = 1 THEN d.year::text
+               WHEN GROUPING(d.day) = 1
+                   THEN d.year::text || '-' || lpad(d.month::text, 2, '0')
+               ELSE d.year::text || '-' || lpad(d.month::text, 2, '0')
+                   || '-' || lpad(d.day::text, 2, '0')
+           END AS label,
+               SUM(g.trips)::bigint AS trips,
+               SUM(g.revenue) AS revenue
+        FROM g
+        JOIN warehouse.dim_date AS d ON d.date_key = g.pickup_date_key
+        
+        
+        GROUP BY ROLLUP (d.year, d.month, d.day)
+        HAVING SUM(g.trips) > 0
+        ORDER BY d.year, d.month, d.day
+    
+
+GroupAggregate  (cost=1103008.65..1103016.97 rows=21 width=110) (actual time=4260.670..4268.299 rows=379 loops=1)
+  Group Key: d.year, d.month, d.day
+  Group Key: d.year, d.month
+  Group Key: d.year
+  Group Key: ()
+  Filter: (sum(g.trips) > '0'::numeric)
+  Buffers: shared hit=32457 read=743503
+  ->  Sort  (cost=1103008.65..1103009.56 rows=365 width=46) (actual time=4260.648..4267.911 rows=365 loops=1)
+        Sort Key: d.year, d.month, d.day
+        Sort Method: quicksort  Memory: 44kB
+        Buffers: shared hit=32457 read=743503
+        ->  Hash Join  (cost=1102985.48..1102993.11 rows=365 width=46) (actual time=4260.518..4267.842 rows=365 loops=1)
+              Hash Cond: (d.date_key = g.pickup_date_key)
+              Buffers: shared hit=32457 read=743503
+              ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=10) (actual time=0.011..0.033 rows=366 loops=1)
+                    Buffers: shared hit=3
+              ->  Hash  (cost=1102980.92..1102980.92 rows=365 width=44) (actual time=4260.490..4267.737 rows=365 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 28kB
+                    Buffers: shared hit=32454 read=743503
+                    ->  Subquery Scan on g  (cost=1102880.23..1102980.92 rows=365 width=44) (actual time=4259.879..4267.679 rows=365 loops=1)
+                          Buffers: shared hit=32454 read=743503
+                          ->  Finalize GroupAggregate  (cost=1102880.23..1102977.27 rows=365 width=44) (actual time=4259.876..4267.649 rows=365 loops=1)
+                                Group Key: f.pickup_date_key
+                                Buffers: shared hit=32454 read=743503
+                                ->  Gather Merge  (cost=1102880.23..1102965.41 rows=730 width=44) (actual time=4259.855..4267.230 rows=1095 loops=1)
+                                      Workers Planned: 2
+                                      Workers Launched: 2
+                                      Buffers: shared hit=32454 read=743503
+                                      ->  Sort  (cost=1101880.21..1101881.12 rows=365 width=44) (actual time=4246.950..4246.967 rows=365 loops=3)
+                                            Sort Key: f.pickup_date_key
+                                            Sort Method: quicksort  Memory: 64kB
+                                            Buffers: shared hit=32454 read=743503
+                                            Worker 0:  Sort Method: quicksort  Memory: 64kB
+                                            Worker 1:  Sort Method: quicksort  Memory: 64kB
+                                            ->  Partial HashAggregate  (cost=1101860.11..1101864.68 rows=365 width=44) (actual time=4246.746..4246.844 rows=365 loops=3)
+                                                  Group Key: f.pickup_date_key
+                                                  Batches: 1  Memory Usage: 285kB
+                                                  Buffers: shared hit=32440 read=743503
+                                                  Worker 0:  Batches: 1  Memory Usage: 285kB
+                                                  Worker 1:  Batches: 1  Memory Usage: 285kB
+                                                  ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962181.35 rows=18623835 width=10) (actual time=0.045..1412.517 rows=14899068 loops=3)
+                                                        Buffers: shared hit=32440 read=743503
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.232 ms
+JIT:
+  Functions: 39
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 2.419 ms, Inlining 110.860 ms, Optimization 232.109 ms, Emission 175.977 ms, Total 521.364 ms
+Execution Time: 4269.868 ms

@@ -1,0 +1,35 @@
+OK   drilldown/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [none] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+card] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   drilldown/hour [manhattan+march] from fact_trip rows 24=24  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [none] from fact_trip rows 262=262  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+card] from fact_trip rows 67=67  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/zone [manhattan+march] from fact_trip rows 66=66  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [none] from fact_trip rows 8=8  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+card] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   pivot/borough [manhattan+march] from fact_trip rows 1=1  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [none] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+card] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/year [manhattan+march] from fact_trip rows 2=2  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [none] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+card] from fact_trip rows 14=14  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/month [manhattan+march] from fact_trip rows 3=3  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [none] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+card] from fact_trip rows 379=379  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rollup/day [manhattan+march] from fact_trip rows 34=34  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [none] from fact_trip rows 27=27  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+card] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   cardtip/borough_daytype [manhattan+march] from fact_trip rows 6=6  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [none] from fact_trip rows 53=53  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+card] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/year [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [none] from fact_trip rows 570=570  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+card] from fact_trip rows 74=74  orig-rewrite 0  rewrite-orig 0  order same  columns same
+OK   rate_share/month [manhattan+march] from fact_trip rows 7=7  orig-rewrite 0  rewrite-orig 0  order same  columns same
+
+rewrite: 33 of 33 identical, 0 different
