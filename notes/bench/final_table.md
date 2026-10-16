@@ -3,6 +3,10 @@
 Speedup = the same stage's interleaved original / that version, so drift
 between stages does not leak in. The original column is from stage 1.
 
+The rate_share rows of the mv column were measured before the summary-table
+query for rate_share was changed to group by integer keys first
+(`build_rateshare_summary`), so they are not re-measured.
+
 | report | level | filters | original | rewrite | index | mv | rewrite x | index x | mv x |
 | :-- | :-- | :-- | --: | --: | --: | --: | --: | --: | --: |
 | cardtip | borough_daytype | borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31 | 3113 | 2304 | 1308 | 37 | 1.35 | 1.49 | 71.10 |

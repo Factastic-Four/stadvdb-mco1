@@ -80,7 +80,7 @@ That is the whole setup, the same in PowerShell, macOS and Linux. Docker Desktop
 4. Loads the warehouse.
 5. Prints the `fact_trip` row count and `Setup OK`.
 
-**Quick or full.** The default is quick: Green only, about 530,000 trips, a few minutes in total. Use `uv run python -m mco1.setup --full` for Green and Yellow together (about 20.8 million trips). A full setup downloads about 1 GB, loads in 5 to 8 minutes, and the Yellow cleaning holds a whole year in memory, so it wants a computer with plenty of RAM. Use quick for frontend and report-SQL work, and full for benchmarks and the final numbers.
+**Quick or full.** The default is quick: Green only, about 530,000 trips, a few minutes in total. Use `uv run python -m mco1.setup --full` for Green and Yellow together (about 44.7 million trips). A full setup downloads about 1 GB, loads in longer than the 5 to 8 minutes the earlier 20.8 million row dataset took, and the Yellow cleaning holds a whole year in memory, so it wants a computer with plenty of RAM. Use quick for frontend and report-SQL work, and full for benchmarks and the final numbers.
 
 It is safe to run again: the load replaces the rows, it never adds to them. If you run quick after full, the warehouse goes back to Green only.
 

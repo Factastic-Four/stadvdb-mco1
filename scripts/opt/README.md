@@ -21,7 +21,7 @@ Running on a separate Linux PC: see `scripts/opt/PC_SETUP.md`.
 1. Stop everything that is not `mco1-db`: the Supabase containers, the Vite dev
    server (5173) and the API (8000). The script aborts if another container is
    running and warns if a dev port is listening.
-2. `mco1-db` must be up with the full data loaded (about 20.8 million rows).
+2. `mco1-db` must be up with the full data loaded (about 44.7 million rows).
 3. Plug the Mac in. Close other heavy apps.
 
 ## Commands

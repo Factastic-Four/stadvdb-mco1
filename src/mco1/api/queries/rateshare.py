@@ -77,9 +77,65 @@ async def rateshare(
     return await cursor.fetchall()
 
 
+SUMMARY_PERIOD = {
+    "month": "g.year::text || '-' || lpad(g.month::text, 2, '0')",
+    "year": "g.year::text",
+}
+SUMMARY_PERIOD_COLUMNS = {"month": "g.year, g.month", "year": "g.year"}
+BOROUGH_KEYS = """f.pickup_location_key IN (
+                SELECT b.location_key
+                FROM warehouse.dim_location AS b
+                WHERE b.borough = %(borough)s
+            )"""
+
+
+def build_rateshare_summary(
+    level: str, filters: dict | None, source: Source
+) -> tuple[str, dict]:
+    check_level(level, LEVELS)
+    fact_where, _, parameters = split_where(filters)
+    if "borough" in parameters:
+        joiner = "AND" if fact_where else "WHERE"
+        fact_where = f"{fact_where} {joiner} {BOROUGH_KEYS}"
+    period_columns = SUMMARY_PERIOD_COLUMNS[level]
+    inner_columns = LEVELS[level]["period_columns"]
+    query = f"""
+        WITH g AS (
+            SELECT f.pickup_location_key,
+                   f.rate_code_key,
+                   {inner_columns},
+                   {source.trips} AS trips,
+                   {source.fare_sum} AS fare_sum,
+                   {source.fare_count} AS fare_count
+            FROM {source.table} AS f
+            JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key
+            {fact_where}
+            GROUP BY f.pickup_location_key, f.rate_code_key, {inner_columns}
+        )
+        SELECT l.borough AS borough,
+               {SUMMARY_PERIOD[level]} AS period,
+               r.rate_code_name AS rate_code,
+               SUM(g.trips)::bigint AS trips,
+               ROUND(
+                   100.0 * SUM(g.trips)
+                   / SUM(SUM(g.trips)) OVER (PARTITION BY l.borough, {period_columns}),
+                   2
+               ) AS share,
+               ROUND(SUM(g.fare_sum) / NULLIF(SUM(g.fare_count), 0), 2) AS avg_fare
+        FROM g
+        JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key
+        JOIN warehouse.dim_rate_code AS r ON r.rate_code_key = g.rate_code_key
+        GROUP BY l.borough, {period_columns}, r.rate_code_key, r.rate_code_name
+        ORDER BY l.borough, {period_columns}, trips DESC, r.rate_code_name
+    """
+    return query, parameters
+
+
 def build_rateshare_rewrite(
     level: str, filters: dict | None, source: Source = FACT
 ) -> tuple[str, dict]:
+    if source.table != FACT.table:
+        return build_rateshare_summary(level, filters, source)
     check_level(level, LEVELS)
     fact_where, dimension_where, parameters = split_where(filters)
     spec = LEVELS[level]

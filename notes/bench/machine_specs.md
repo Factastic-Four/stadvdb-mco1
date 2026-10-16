@@ -23,4 +23,5 @@ Postgres settings (benchmark defaults): shared_buffers 256MB, work_mem 4MB, effe
 - Loaded with the loader change that drops trips whose dropoff date is outside dim_date: **3 rows dropped at load** (all Yellow, dropoff 2026-01-02 or 2026-01-05).
 - Rows in fact_trip: **44,697,203** (Yellow 44,168,230; Green 528,973). This differs from the 20,806,646 in the older baseline notes because the cleaning rules changed; results are not comparable with that baseline.
 - Locations: 266. Dates: 366. Pickup months present: 12 (pickups 2025-01-01 to 2025-12-31).
+- This is the dataset the benchmark measured. After this run `dim_date` was extended to 2026-01-31 (`schema/seed.sql`), so a fresh `mco1.setup --full` now keeps those 3 trips and loads 3 more rows with 396 dates; the benchmark was not re-run on that dataset.
 - fact_trip size: 7021 MB total (6062 MB table, 957 MB indexes).
