@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { createQuery } from '@tanstack/svelte-query'
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
+  import type { FilterOption } from '$lib/api/schemas'
   import CheckIcon from '@lucide/svelte/icons/check'
   import CopyIcon from '@lucide/svelte/icons/copy'
   import * as Sheet from '$lib/components/ui/sheet'
@@ -21,6 +22,15 @@
   const sql = createQuery(() => reportSqlQuery(reportId, parameters, open))
   const tokens = $derived(sql.data ? tokenizeSql(sql.data.sql) : [])
   const bound = $derived(Object.entries(sql.data?.parameters ?? {}))
+
+  const queryClient = useQueryClient()
+
+  function valueText(name: string, value: unknown): string {
+    if (name !== 'taxi_type') return String(value)
+    const options = queryClient.getQueryData<FilterOption[]>(['filters', 'taxi_type'])
+    const label = options?.find((option) => String(option.id) === String(value))?.label
+    return label ? `${label} (${value})` : String(value)
+  }
 
   let copied = $state(false)
 
@@ -57,7 +67,7 @@
             </Button>
           </div>
           <pre
-            class="numeric overflow-x-auto rounded-2xl bg-base/80 p-4 text-xs leading-relaxed"><code
+            class="numeric overflow-x-auto rounded-md bg-base/80 p-4 text-xs leading-relaxed"><code
               >{#each tokens as token, index (index)}<span class={`sql-${token.kind}`}
                   >{token.text}</span
                 >{/each}</code
@@ -75,7 +85,7 @@
                   <tr class="border-b border-border last:border-0">
                     <td class="numeric py-2 pr-4 text-iris">%({name})s</td>
                     <td class="py-2 pr-4 text-subtle">{FILTER_LABELS[name] ?? name}</td>
-                    <td class="numeric py-2 text-right">{value}</td>
+                    <td class="numeric py-2 text-right">{valueText(name, value)}</td>
                   </tr>
                 {/each}
               </tbody>

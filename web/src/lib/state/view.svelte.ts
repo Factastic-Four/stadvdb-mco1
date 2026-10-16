@@ -7,15 +7,18 @@ export type Crumb = {
   filters: Filters
 }
 
+export type Display = 'data' | 'map'
+
 type Snapshot = {
   report: string | null
+  display: Display
   level: string | null
   label: string | null
   filters: Filters
   trail: Crumb[]
 }
 
-const RESERVED = new Set(['report', 'level', 'here', 'trail'])
+const RESERVED = new Set(['report', 'level', 'here', 'trail', 'view'])
 
 function readUrl(): Snapshot {
   const search = new URLSearchParams(window.location.search)
@@ -32,6 +35,7 @@ function readUrl(): Snapshot {
   }
   return {
     report: search.get('report'),
+    display: search.get('view') === 'map' ? 'map' : 'data',
     level: search.get('level'),
     label: search.get('here'),
     filters,
@@ -42,6 +46,7 @@ function readUrl(): Snapshot {
 function writeUrl(snapshot: Snapshot, push: boolean) {
   const search = new URLSearchParams()
   if (snapshot.report) search.set('report', snapshot.report)
+  if (snapshot.display === 'map') search.set('view', 'map')
   if (snapshot.level) search.set('level', snapshot.level)
   for (const [name, value] of Object.entries(snapshot.filters)) search.set(name, value)
   if (snapshot.label) search.set('here', snapshot.label)
@@ -53,6 +58,7 @@ function writeUrl(snapshot: Snapshot, push: boolean) {
 
 class ViewState {
   report = $state<string | null>(null)
+  display = $state<Display>('data')
   level = $state<string | null>(null)
   label = $state<string | null>(null)
   filters = $state<Filters>({})
@@ -65,6 +71,7 @@ class ViewState {
 
   private restore(snapshot: Snapshot) {
     this.report = snapshot.report
+    this.display = snapshot.display
     this.level = snapshot.level
     this.label = snapshot.label
     this.filters = snapshot.filters
@@ -75,6 +82,7 @@ class ViewState {
     writeUrl(
       {
         report: this.report,
+        display: this.display,
         level: this.level,
         label: this.label,
         filters: $state.snapshot(this.filters),
@@ -87,10 +95,17 @@ class ViewState {
   selectReport(reportId: string) {
     if (reportId === this.report) return
     this.report = reportId
+    this.display = 'data'
     this.level = null
     this.label = null
     this.filters = {}
     this.trail = []
+    this.commit(true)
+  }
+
+  setDisplay(display: Display) {
+    if (display === this.display) return
+    this.display = display
     this.commit(true)
   }
 

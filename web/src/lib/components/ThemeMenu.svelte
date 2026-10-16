@@ -13,14 +13,14 @@
 
 <Popover.Root>
   <Popover.Trigger
-    class="eyebrow flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-text transition-colors duration-150 hover:bg-hl-med/50 data-[state=open]:bg-hl-med/50"
+    class="eyebrow flex h-8 items-center gap-1.5 rounded-sm border border-border px-3 text-text transition-colors duration-150 hover:bg-hl-med/50 data-[state=open]:bg-hl-med/50"
     aria-label="Change theme"
   >
     <PaletteIcon class="size-3.5" aria-hidden="true" />
     <span class="hidden sm:inline">Theme</span>
     <ChevronDownIcon class="size-3.5" aria-hidden="true" />
   </Popover.Trigger>
-  <Popover.Content align="end" class="w-80 rounded-2xl p-0">
+  <Popover.Content align="end" class="w-80 rounded-lg p-0">
     <div class="border-b border-border px-4 py-3">
       <p class="eyebrow">Customize</p>
     </div>
@@ -42,7 +42,7 @@
             type="button"
             role="radio"
             aria-checked={theme.preference === choice.id}
-            class="rounded-full border border-border px-3 py-1.5 font-mono text-[0.7rem] text-subtle transition-colors duration-150 hover:bg-hl-med/50 hover:text-text aria-checked:border-iris/50 aria-checked:bg-iris/12 aria-checked:text-iris"
+            class="rounded-sm border border-border px-3 py-1.5 font-mono text-[0.7rem] text-subtle transition-colors duration-150 hover:bg-hl-med/50 hover:text-text aria-checked:border-iris/50 aria-checked:bg-iris/12 aria-checked:text-iris"
             onclick={() => theme.choose(choice.id)}
           >
             {choice.label}

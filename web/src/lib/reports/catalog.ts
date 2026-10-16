@@ -37,6 +37,7 @@ export const REPORT_PRESENTATION: Record<string, ReportPresentation> = {
     },
     columns: {
       label: { label: 'Place', format: 'text' },
+      location_key: { label: 'Location ID', format: 'text', hidden: true },
       trips: { label: 'Trips', format: 'count' },
       avg_fare: { label: 'Average fare', format: 'money' },
       tip_pct: { label: 'Tip rate', format: 'percent' },
@@ -52,6 +53,7 @@ export const REPORT_PRESENTATION: Record<string, ReportPresentation> = {
     },
     columns: {
       label: { label: 'Place', format: 'text' },
+      location_key: { label: 'Location ID', format: 'text', hidden: true },
       ...HOUR_COLUMNS,
       total: { label: 'All hours', format: 'count' },
     },
@@ -118,6 +120,7 @@ export const FILTER_LABELS: Record<string, string> = {
   payment_type: 'Payment method',
   vendor: 'Meter company',
   rate_code: 'Fare rate',
+  taxi_type: 'Taxi type',
 }
 
 const OPERATION_TONES: [string, string][] = [

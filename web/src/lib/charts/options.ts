@@ -4,14 +4,32 @@ import type { RowRecord } from '$lib/reports/drill'
 import type { ChartOption } from './echarts'
 import type { ChartTheme } from './theme'
 
+export type LegendItem = {
+  key: string
+  label: string
+  display: string
+  share: number
+  color: string
+  index?: number
+  series?: string
+}
+
+export type ChartLegendSpec = {
+  title: string
+  mode: 'category' | 'series'
+  items: LegendItem[]
+}
+
 export type ChartSpec = {
   option: ChartOption
+  legend: ChartLegendSpec | null
   // The table row behind each clicked category, for drilling from the chart.
   rowAt: (categoryIndex: number) => RowRecord | null
   note: string | null
 }
 
 const TOP_PLACES = 20
+const LEGEND_ROWS = 10
 const TOP_HEATMAP_PLACES = 15
 
 function toRecords(data: ReportResponse): RowRecord[] {
@@ -51,14 +69,15 @@ function axisText(theme: ChartTheme) {
   return { color: theme.subtle, fontFamily: theme.fontCode, fontSize: 10 }
 }
 
-function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
+export function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
   return {
     backgroundColor: theme.overlay,
     borderColor: theme.border,
     borderWidth: 1,
+    borderRadius: 4,
     padding: [8, 12],
     textStyle: { color: theme.text, fontFamily: theme.fontCode, fontSize: 11 },
-    extraCssText: 'border-radius: 12px; box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.45);',
+    extraCssText: 'box-shadow: 0 16px 32px -12px rgb(0 0 0 / 0.45);',
     ...options,
   }
 }
@@ -103,8 +122,35 @@ const compactMoney = (value: number) =>
 const percent = (value: number) => `${value}%`
 const exactPercent = (value: number | null) => (value === null ? '–' : formatCell(value, 'percent'))
 
-function barStyle(color: string) {
-  return { color, borderRadius: [6, 6, 0, 0] }
+function barSeries(color: string, focus: 'self' | 'series' = 'self') {
+  return {
+    itemStyle: { color, borderRadius: [2, 2, 0, 0] },
+    emphasis: { focus, itemStyle: { color, shadowBlur: 14, shadowColor: color } },
+    blur: { itemStyle: { opacity: 0.2 } },
+  }
+}
+
+function rankedItems(
+  labels: string[],
+  values: unknown[],
+  display: (value: number) => string,
+  color: string,
+): LegendItem[] {
+  const numbers = values.map(numberOf)
+  const maximum = Math.max(1, ...numbers)
+  return numbers
+    .map((value, index) => ({
+      key: `i:${index}`,
+      label: labels[index],
+      display: display(value),
+      share: value / maximum,
+      color,
+      index,
+      value,
+    }))
+    .sort((first, second) => second.value - first.value)
+    .slice(0, LEGEND_ROWS)
+    .map(({ value: _value, ...item }) => item)
 }
 
 function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
@@ -115,6 +161,11 @@ function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     : records.slice(0, TOP_PLACES)
   const labels = shown.map((row) => (byHour ? hourLabel(numberOf(row.label)) : String(row.label)))
   return {
+    legend: {
+      title: byHour ? 'Busiest hours' : 'Top by trips',
+      mode: 'category',
+      items: rankedItems(labels, shown.map((row) => row.trips), compactCount, theme.series[0]),
+    },
     option: {
       ...base(theme),
       xAxis: categoryAxis(theme, labels, labels.length > 8 && !byHour ? 35 : 0),
@@ -125,7 +176,7 @@ function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
           name: 'Trips',
           type: 'bar',
           data: shown.map((row) => row.trips),
-          itemStyle: barStyle(theme.series[0]),
+          ...barSeries(theme.series[0]),
           tooltip: { valueFormatter: (value: number) => count(value) },
         },
         {
@@ -156,6 +207,7 @@ function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   const maximum = Math.max(1, ...cells.map((cell) => cell[2]))
   const axisLabel = axisText(theme)
   return {
+    legend: null,
     option: {
       ...base(theme),
       legend: { show: false },
@@ -185,7 +237,7 @@ function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
           name: 'Trips',
           type: 'heatmap',
           data: cells,
-          itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 4 },
+          itemStyle: { borderColor: theme.surface, borderWidth: 2, borderRadius: 0 },
           emphasis: { itemStyle: { borderColor: theme.text, borderWidth: 1 } },
         },
       ],
@@ -199,6 +251,11 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   const detail = toRecords(data).filter((row) => row.row_type === data.level)
   const labels = detail.map((row) => String(row.label))
   return {
+    legend: {
+      title: 'Top by revenue',
+      mode: 'category',
+      items: rankedItems(labels, detail.map((row) => row.revenue), compactMoney, theme.series[0]),
+    },
     option: {
       ...base(theme),
       xAxis: categoryAxis(theme, labels),
@@ -209,7 +266,7 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
           name: 'Revenue',
           type: 'bar',
           data: detail.map((row) => row.revenue),
-          itemStyle: barStyle(theme.series[0]),
+          ...barSeries(theme.series[0]),
           tooltip: { valueFormatter: (value: number) => money(value) },
         },
         {
@@ -244,6 +301,7 @@ function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     formatter: (params: { value: number | null }) => (params.value === null ? '' : exactPercent(params.value)),
   }
   return {
+    legend: null,
     option: {
       ...base(theme),
       xAxis: categoryAxis(theme, boroughs),
@@ -256,7 +314,7 @@ function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
         name: dayType,
         type: 'bar',
         data: boroughs.map((borough) => valueFor(borough, dayType)),
-        itemStyle: barStyle(theme.series[index]),
+        ...barSeries(theme.series[index]),
         label,
         barGap: '15%',
       })),
@@ -289,11 +347,31 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   }
   const firstRowOf = (category: string) => records.find((row) => categoryOf(row) === category) ?? null
 
+  const overall = rateCodes.map((rateCode) =>
+    records.filter((row) => row.rate_code === rateCode).reduce((sum, row) => sum + numberOf(row.trips), 0),
+  )
+  const overallTotal = Math.max(1, overall.reduce((sum, value) => sum + value, 0))
+  const overallMaximum = Math.max(1, ...overall)
+
   return {
+    legend: {
+      title: 'Fare rates',
+      mode: 'series',
+      items: rateCodes
+        .map((rateCode, index) => ({
+          key: `s:${rateCode}`,
+          label: rateCode,
+          display: exactPercent(Math.round((10000 * overall[index]) / overallTotal) / 100),
+          share: overall[index] / overallMaximum,
+          color: theme.series[index % theme.series.length],
+          series: rateCode,
+        }))
+        .slice(0, 12),
+    },
     option: {
       ...base(theme),
-      grid: { left: 8, right: 8, top: 56, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
-      legend: { ...legend(theme), type: 'scroll', left: 0, right: 0 },
+      grid: { left: 8, right: 8, top: 8, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      legend: { show: false },
       xAxis: categoryAxis(theme, categories, categories.length > 8 ? 35 : 0),
       yAxis: { ...valueAxis(theme, 'Share of trips', percent), max: 100 },
       tooltip: tooltip(theme, { trigger: 'axis', valueFormatter: exactPercent }),
@@ -302,8 +380,7 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
         type: 'bar',
         stack: 'share',
         data: categories.map((category) => share(category, rateCode)),
-        itemStyle: { color: theme.series[index % theme.series.length] },
-        emphasis: { focus: 'series' },
+        ...barSeries(theme.series[index % theme.series.length], 'series'),
       })),
     },
     rowAt: (index) => (data.level === 'year' && !byPeriod ? firstRowOf(categories[index]) : null),

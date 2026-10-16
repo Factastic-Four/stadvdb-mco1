@@ -16,7 +16,7 @@
     {@const presentation = presentationFor(report.id, report.title)}
     <button
       type="button"
-      class="group flex w-full flex-col items-start gap-1.5 rounded-2xl px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-hl-med/50 disabled:cursor-not-allowed disabled:opacity-50 aria-[current=page]:bg-iris/12"
+      class="group flex w-full flex-col items-start gap-1.5 rounded-sm px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-hl-med/50 disabled:cursor-not-allowed disabled:opacity-50 aria-[current=page]:bg-iris/12"
       aria-current={report.id === current ? 'page' : undefined}
       disabled={!report.available}
       onclick={() => onSelect(report.id)}

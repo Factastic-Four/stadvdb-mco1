@@ -21,10 +21,10 @@
 <div class="flex justify-center px-2 py-8">
   <div
     {role}
-    class="glass fade-in-up flex w-full max-w-md flex-col items-center gap-4 rounded-2xl px-8 py-10 text-center"
+    class="glass fade-in-up flex w-full max-w-md flex-col items-center gap-4 rounded-lg px-8 py-10 text-center"
   >
     <div
-      class="mb-1 flex size-12 items-center justify-center rounded-full border border-hl-med bg-surface"
+      class="mb-1 flex size-12 items-center justify-center rounded-sm border border-hl-med bg-surface"
       style:color={tone}
     >
       <Icon class="size-5" aria-hidden="true" />

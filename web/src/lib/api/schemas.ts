@@ -19,6 +19,7 @@ export const reportResponseSchema = z.object({
   columns: z.array(z.string()),
   rows: z.array(z.array(cellSchema)),
   totals: z.record(z.string(), cellSchema),
+  query_ms: z.number(),
 })
 
 export const filterOptionSchema = z.object({

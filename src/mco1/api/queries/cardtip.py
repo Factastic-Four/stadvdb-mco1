@@ -11,7 +11,7 @@ NOT_RECORDED = "Not recorded"
 LEVELS = {"borough_daytype": {}}
 DEFAULT_LEVEL = "borough_daytype"
 NEXT_LEVEL = {"borough_daytype": None}
-FILTERS = ("date_from", "date_to", "borough")
+FILTERS = ("date_from", "date_to", "borough", "taxi_type")
 COLUMNS = ["row_type", "borough", "day_type", "trips", "tips", "tip_pct"]
 
 QUERY = """

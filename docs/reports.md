@@ -32,8 +32,9 @@ Every parameter is optional and is sent as a query-string value. `GET /api/repor
 | `payment_type` | integer | `payment_type_key` | all | all |
 | `vendor` | integer | `vendor_key` | all | all |
 | `rate_code` | integer | `rate_code_key` | all | depends on the report |
+| `taxi_type` | integer or `all` | `taxi_type_key` (1 Yellow, 2 Green, -1 Not recorded). `all` is the same as leaving it out: no taxi type clause is added | `all` | all |
 
-Filter values come from `/api/filters/*` (boroughs, zones, vendors, payment types, rate codes).
+Filter values come from `/api/filters/*` (boroughs, zones, vendors, payment types, rate codes, taxi types). `GET /api/filters/taxi-types` returns `[{id, label}]` from `dim_taxi_type`; the web app adds the `all` choice itself. `taxi_type` is a bound parameter (`f.taxi_type_key = %(taxi_type)s`), never concatenated into the SQL.
 
 ## 3. API
 
@@ -77,11 +78,12 @@ Drilling down means moving to the next finer level and adding the clicked value 
   "next_level": "payment_type",
   "columns": ["label", "trips"],
   "rows": [["Manhattan", 1200]],
-  "totals": {"trips": 1200}
+  "totals": {"trips": 1200},
+  "query_ms": 412.7
 }
 ```
 
-`next_level` is `null` at the finest level. `rows` follow the order of `columns`. `totals` is described per report.
+`next_level` is `null` at the finest level. `rows` follow the order of `columns`. `totals` is described per report. `query_ms` is the server-side time to run the SQL and fetch the rows, in milliseconds with one decimal (it does not include waiting for a pooled connection or building the response). It is `0` in mock mode.
 
 ## 6. Reports
 
@@ -96,7 +98,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 - **Question:** where do trips happen, what do they cost, and how well do riders tip, at each place level?
 - **Levels:** `borough` (default), then `zone`, then `hour` (pickup hour 0 to 23). `next_level` follows that order. Drill down by adding the clicked value as a filter: `level=zone&borough=Manhattan`, then `level=hour&zone=4`.
 - **Parameters:** all shared parameters (section 2).
-- **Columns:** `label`, `trips`, `avg_fare`, `tip_pct`. `label` is the borough name, the zone name, or the hour number.
+- **Columns:** `label`, `trips`, `avg_fare`, `tip_pct`. `label` is the borough name, the zone name, or the hour number. At level `zone` there is an extra `location_key` column right after `label`: the TLC LocationID of the zone (`-1` for `Not recorded`). Zone names are not unique (for example Corona is 56 and 57), so use `location_key` to identify a zone.
 - **Order:** most trips first, then label.
 - **Totals:** `{"trips": <sum of trips>}`.
 - **Notes:** `avg_fare` is `AVG(fare_amount)`, which skips NULL fares (Flex trips), so those trips count in `trips` but not in the average. `tip_pct` is the section 1 formula and is pulled down by cash and Flex trips unless `payment_type` is filtered. Revenue is not shown here.
@@ -106,7 +108,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 - **Question:** which zones are busy at which hours?
 - **Levels:** `zone` (default) and `borough`. At `borough`, `next_level` is `zone`.
 - **Parameters:** all shared parameters (section 2).
-- **Columns:** `label`, `h00` to `h23` (trips picked up in that hour, each `COUNT(*) FILTER (WHERE pickup_hour_key = N)`), `total`. An hour with no trips is 0, not missing.
+- **Columns:** `label`, then at level `zone` only `location_key` (the TLC LocationID, `-1` for `Not recorded`), then `h00` to `h23` (trips picked up in that hour, each `COUNT(*) FILTER (WHERE pickup_hour_key = N)`), `total`. An hour with no trips is 0, not missing. Level `borough` has no `location_key`.
 - **Order:** highest `total` first, then label.
 - **Totals:** the sum of each column: `{"h00": ..., "h23": ..., "total": ...}`.
 - **Notes:** counts only, so NULL fares and tips do not matter. A zone or borough with no matching trips has no row.
@@ -133,7 +135,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 
 - **Question:** how well do card riders tip in each borough, on weekdays against weekends, with the subtotals?
 - **Slice:** credit-card trips only (`dim_payment_type.payment_type_name = 'Credit card'`, bound as a parameter). Cash tips are not recorded, so only card trips give a real tip %.
-- **Dice:** optional `date_from`, `date_to` and `borough`. No other filter is accepted (400).
+- **Dice:** optional `date_from`, `date_to`, `borough` and `taxi_type`. No other filter is accepted (400).
 - **Level:** one, `borough_daytype`. `next_level` is `null`.
 - **Grouping:** `CUBE (borough, is_weekend)` over a CTE `card_trips` that holds the card-only slice (joins `dim_location` for the borough, `dim_date` for `is_weekend`, `dim_payment_type`). A NULL borough becomes `Not recorded`.
 - **Columns:** `row_type`, `borough`, `day_type`, `trips`, `tips` (`SUM(tip_amount)`), `tip_pct`.
@@ -153,7 +155,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 ### 6.5 `rate_share`: rate code share and average fare by borough and month (Dice, window function)
 
 - **Question:** within each borough and period, what share of trips uses each rate code, and what is the average fare?
-- **Dice:** optional `date_from`, `date_to`, `borough`, `payment_type` and `vendor`. `rate_code` and `zone` are rejected (400), because filtering the rate code would make every share 100%.
+- **Dice:** optional `date_from`, `date_to`, `borough`, `payment_type`, `vendor` and `taxi_type`. `rate_code` and `zone` are rejected (400), because filtering the rate code would make every share 100%.
 - **Levels:** `year` and `month` (default), coarse to fine. `next_level` is `null` at `month`; at `year` it is `month`.
 - **Columns:** `borough`, `period` (`2025` or `2025-01`), `rate_code` (name), `trips`, `share`, `avg_fare`.
 - **Share:** `100 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY borough, year, month)` (borough and year at the `year` level), rounded to 2 decimals. It is the rate code's trips over all trips in the same borough and period after the filters, so the shares of one borough and period add up to 100 (give or take rounding).

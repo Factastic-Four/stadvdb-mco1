@@ -12,6 +12,7 @@
     tableFeatures,
     type ColumnDef,
   } from '@tanstack/svelte-table'
+  import { staggerRows } from '$lib/motion/anime'
   import { Button } from '$lib/components/ui/button'
   import * as ToggleGroup from '$lib/components/ui/toggle-group'
   import * as Tooltip from '$lib/components/ui/tooltip'
@@ -153,45 +154,24 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
-  {#if data.rows.length > SEARCH_THRESHOLD_ROWS || pageSize !== 'all'}
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      {#if data.rows.length > SEARCH_THRESHOLD_ROWS}
-        <label
-          class="flex h-9 w-full max-w-xs items-center gap-2 rounded-full border border-input bg-hl-low px-3.5 focus-within:border-iris/60"
-        >
-          <SearchIcon class="size-3.5 text-subtle" aria-hidden="true" />
-          <span class="sr-only">Find rows</span>
-          <input
-            type="search"
-            bind:value={query}
-            oninput={() => (pageIndex = 0)}
-            placeholder={`Find a ${presentation.levels[data.level]?.label.toLowerCase() ?? 'row'}…`}
-            class="w-full border-0 bg-transparent text-sm text-text outline-none placeholder:text-faint"
-          />
-        </label>
-      {:else}
-        <span></span>
-      {/if}
-      <div class="flex items-center gap-2">
-        <span class="eyebrow">Show</span>
-        <ToggleGroup.Root
-          type="single"
-          bind:value={() => String(pageSize), setPageSize}
-          variant="outline"
-          size="sm"
-          class="overflow-hidden rounded-full"
-          aria-label="Rows per page"
-        >
-          <ToggleGroup.Item value="25" class="font-mono text-xs">25</ToggleGroup.Item>
-          <ToggleGroup.Item value="50" class="font-mono text-xs">50</ToggleGroup.Item>
-          <ToggleGroup.Item value="all" class="font-mono text-xs">All</ToggleGroup.Item>
-        </ToggleGroup.Root>
-      </div>
-    </div>
+<div class="flex min-h-0 w-full flex-1 flex-col">
+  {#if data.rows.length > SEARCH_THRESHOLD_ROWS}
+    <label
+      class="m-2 flex h-9 w-full max-w-xs shrink-0 items-center gap-2 rounded-sm border border-input bg-hl-low px-3.5 focus-within:border-iris/60"
+    >
+      <SearchIcon class="size-3.5 text-subtle" aria-hidden="true" />
+      <span class="sr-only">Find rows</span>
+      <input
+        type="search"
+        bind:value={query}
+        oninput={() => (pageIndex = 0)}
+        placeholder={`Find a ${presentation.levels[data.level]?.label.toLowerCase() ?? 'row'}…`}
+        class="w-full border-0 bg-transparent text-sm text-text outline-none placeholder:text-faint"
+      />
+    </label>
   {/if}
 
-  <div class="max-h-[70vh] overflow-auto rounded-xl border border-border">
+  <div class="min-h-0 w-full flex-1 overflow-auto">
     <table class="w-full border-separate border-spacing-0 text-sm">
       <thead>
         {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
@@ -201,7 +181,7 @@
               {@const sorted = header.column.getIsSorted()}
               <th
                 scope="col"
-                class="glass sticky top-0 z-10 rounded-none border-x-0 border-t-0 px-3 py-3 font-normal whitespace-nowrap shadow-none"
+                class="sticky top-0 z-10 bg-background px-3 py-2.5 shadow-[0_1px_0_var(--color-border)] text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground uppercase"
                 class:text-right={isNumericFormat(spec.format)}
                 class:text-left={!isNumericFormat(spec.format)}
                 class:sticky-corner={index === 0 && stickyLabel}
@@ -210,7 +190,7 @@
                 {#if header.column.getCanSort()}
                   <button
                     type="button"
-                    class="eyebrow inline-flex items-center gap-1 transition-colors duration-150 hover:text-text"
+                    class="inline-flex items-center gap-1 uppercase transition-colors duration-150 hover:text-text"
                     class:text-iris={sorted}
                     onclick={header.column.getToggleSortingHandler()}
                   >
@@ -219,7 +199,7 @@
                     {#if sorted === 'desc'}<ArrowDownIcon class="size-3" aria-hidden="true" />{/if}
                   </button>
                 {:else}
-                  <span class="eyebrow">{spec.label}</span>
+                  <span>{spec.label}</span>
                 {/if}
               </th>
             {/each}
@@ -227,7 +207,7 @@
         {/each}
       </thead>
 
-      <tbody>
+      <tbody use:staggerRows={`${data.report}|${data.level}|${data.rows.length}|${currentPage}`}>
         {#each pageRows as row, rowIndex (rowIndex)}
           {@const target = drillFor(row)}
           {@const subtotal = !isDetail(row)}
@@ -236,8 +216,9 @@
               {@const format = formatFor(column.name, column.spec.format)}
               {@const value = row[column.name]}
               <td
-                class="border-b border-border/60 px-3 py-2.5 whitespace-nowrap"
+                class="border-b border-border/50 px-3 py-2.5 whitespace-nowrap"
                 class:numeric={isNumericFormat(format) || format === 'hour'}
+                class:tabular-nums={isNumericFormat(format)}
                 class:text-right={isNumericFormat(format)}
                 class:sticky-label={columnIndex === 0 && stickyLabel}
                 style:background={heat(column.name, value)}
@@ -301,13 +282,13 @@
             {#each columns as column, columnIndex (column.name)}
               {@const value = footer[column.name]}
               <td
-                class="glass sticky bottom-0 z-10 rounded-none border-x-0 border-b-0 px-3 py-3 font-medium whitespace-nowrap shadow-none"
+                class="sticky bottom-0 z-10 border-t border-border/50 bg-background px-3 py-3 font-medium whitespace-nowrap"
                 class:numeric={typeof value === 'number'}
                 class:text-right={typeof value === 'number'}
                 class:sticky-corner={columnIndex === 0 && stickyLabel}
               >
                 {#if columnIndex === 0}
-                  <span class="eyebrow">Total</span>
+                  <span class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Total</span>
                 {:else if typeof value === 'number'}
                   {formatCell(value, column.spec.format)}
                 {/if}
@@ -319,33 +300,59 @@
     </table>
   </div>
 
-  {#if pages.length > 1}
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="voice">
-        rows {firstShown + 1}–{firstShown + shownDetails} of {totalDetails}{hasSubtotals
-          ? ', with their subtotals'
-          : ''}
+  {#if data.rows.length > SEARCH_THRESHOLD_ROWS || pageSize !== 'all'}
+    <div
+      class="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-background/95 px-4 py-1.5 text-xs text-subtle backdrop-blur"
+    >
+      <p class="numeric">
+        {#if pages.length > 1}
+          rows {firstShown + 1}–{firstShown + shownDetails} of {totalDetails}{hasSubtotals
+            ? ', with their subtotals'
+            : ''}
+        {:else}
+          {totalDetails} rows
+        {/if}
       </p>
-      <div class="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={currentPage === 0}
-          onclick={() => (pageIndex = currentPage - 1)}
-        >
-          <ChevronLeftIcon />
-          Prev
-        </Button>
-        <span class="numeric text-xs text-subtle">{currentPage + 1} / {pages.length}</span>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={currentPage >= pages.length - 1}
-          onclick={() => (pageIndex = currentPage + 1)}
-        >
-          Next
-          <ChevronRightIcon />
-        </Button>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span>Show</span>
+          <ToggleGroup.Root
+            type="single"
+            bind:value={() => String(pageSize), setPageSize}
+            size="sm"
+            class="gap-0.5"
+            aria-label="Rows per page"
+          >
+            <ToggleGroup.Item value="25" class="font-mono text-xs text-muted-foreground">25</ToggleGroup.Item>
+            <ToggleGroup.Item value="50" class="font-mono text-xs text-muted-foreground">50</ToggleGroup.Item>
+            <ToggleGroup.Item value="all" class="font-mono text-xs text-muted-foreground">All</ToggleGroup.Item>
+          </ToggleGroup.Root>
+        </div>
+        {#if pages.length > 1}
+          <div class="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="text-muted-foreground"
+              disabled={currentPage === 0}
+              onclick={() => (pageIndex = currentPage - 1)}
+            >
+              <ChevronLeftIcon />
+              Prev
+            </Button>
+            <span class="numeric">{currentPage + 1} / {pages.length}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="text-muted-foreground"
+              disabled={currentPage >= pages.length - 1}
+              onclick={() => (pageIndex = currentPage + 1)}
+            >
+              Next
+              <ChevronRightIcon />
+            </Button>
+          </div>
+        {/if}
       </div>
     </div>
   {/if}
@@ -354,10 +361,7 @@
 <style>
   .subtotal td {
     font-weight: 500;
-    background: color-mix(in srgb, var(--iris) 5%, transparent);
-  }
-  .subtotal td:first-child {
-    box-shadow: inset 2px 0 0 var(--iris);
+    background: color-mix(in srgb, var(--muted) 20%, transparent);
   }
   .drillable {
     cursor: pointer;
@@ -373,7 +377,7 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    background: var(--surface);
+    background: var(--background);
   }
   .sticky-corner {
     left: 0;

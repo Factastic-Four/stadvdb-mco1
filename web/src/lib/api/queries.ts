@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { timing, timingKey } from '$lib/state/timing.svelte'
 import { getJson, type QueryParameters } from './client'
 import {
   filterOptionSchema,
@@ -15,6 +16,7 @@ export const FILTER_LISTS = {
   vendor: 'vendors',
   payment_type: 'payment-types',
   rate_code: 'rate-codes',
+  taxi_type: 'taxi-types',
 } as const
 
 export type ListFilter = keyof typeof FILTER_LISTS
@@ -49,8 +51,12 @@ export function zoneOptionsQuery(borough: string | undefined) {
 export function reportQuery(reportId: string, parameters: QueryParameters) {
   return {
     queryKey: ['report', reportId, parameters],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      getJson(`/reports/${reportId}`, reportResponseSchema, parameters, signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const started = performance.now()
+      const response = await getJson(`/reports/${reportId}`, reportResponseSchema, parameters, signal)
+      timing.record(timingKey(reportId, parameters), performance.now() - started)
+      return response
+    },
     retry: false,
   }
 }

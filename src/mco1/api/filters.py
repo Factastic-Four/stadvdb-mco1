@@ -179,3 +179,24 @@ async def list_trip_types(
         """,
     )
     return [FilterOption.model_validate(row) for row in rows]
+
+
+@router.get(
+    "/taxi-types",
+    response_model=list[FilterOption],
+    responses=SCHEMA_ERROR_RESPONSE,
+)
+async def list_taxi_types(
+    request: Request,
+    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+) -> list[FilterOption]:
+    rows = await _fetch_rows(
+        request,
+        pool,
+        """
+        SELECT taxi_type_key AS id, taxi_type_name AS label
+        FROM warehouse.dim_taxi_type
+        ORDER BY taxi_type_name, taxi_type_key
+        """,
+    )
+    return [FilterOption.model_validate(row) for row in rows]

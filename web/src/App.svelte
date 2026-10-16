@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query'
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query'
   import { reportListQuery, reportQuery, zoneOptionsQuery } from '$lib/api/queries'
   import type { QueryParameters } from '$lib/api/client'
   import AppShell from '$lib/components/AppShell.svelte'
@@ -9,11 +9,23 @@
   import LoadingState from '$lib/components/LoadingState.svelte'
   import PageHeader from '$lib/components/PageHeader.svelte'
   import ReportNav from '$lib/components/ReportNav.svelte'
-  import DrillBar from '$lib/components/DrillBar.svelte'
+  import LevelToggle from '$lib/components/LevelToggle.svelte'
   import ExportMenu from '$lib/components/ExportMenu.svelte'
+  import MapView from '$lib/components/MapView.svelte'
   import ReportChart from '$lib/components/ReportChart.svelte'
+  import ViewToggle from '$lib/components/ViewToggle.svelte'
+  import { MAP_LEVEL, hasMap } from '$lib/charts/zone-map'
   import ResultsTable from '$lib/components/ResultsTable.svelte'
   import { drillTarget, type DrillTarget, type RowRecord } from '$lib/reports/drill'
+  import QueryStatus from '$lib/components/QueryStatus.svelte'
+  import { timing, timingKey } from '$lib/state/timing.svelte'
+  import ResultsSkeleton from '$lib/components/ResultsSkeleton.svelte'
+  import type { ReportResponse } from '$lib/api/schemas'
+  import ChartLegend from '$lib/components/ChartLegend.svelte'
+  import ZoneDetail from '$lib/components/ZoneDetail.svelte'
+  import ZoneRanking from '$lib/components/ZoneRanking.svelte'
+  import type { ChartLegendSpec } from '$lib/charts/options'
+  import type { MapSide } from '$lib/charts/zone-map'
   import SqlSheet from '$lib/components/SqlSheet.svelte'
   import ResultsSummary from '$lib/components/ResultsSummary.svelte'
   import CodeIcon from '@lucide/svelte/icons/code'
@@ -48,7 +60,12 @@
   const results = createQuery(() => ({
     ...reportQuery(view.report ?? '', parameters),
     enabled: Boolean(current?.available),
-    placeholderData: keepPreviousData,
+    placeholderData: (previous: ReportResponse | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined) => {
+      const previousParameters = previousQuery?.queryKey[2] as QueryParameters | undefined
+      const sameView =
+        previousQuery?.queryKey[1] === view.report && previousParameters?.level === parameters.level
+      return sameView ? previous : undefined
+    },
   }))
 
   const zones = createQuery(() => zoneOptionsQuery(undefined))
@@ -72,6 +89,25 @@
 
   let sqlOpen = $state(false)
   let chartHandle = $state<ReportChart>()
+  let mapHandle = $state<MapView>()
+  const queryTiming = $derived(
+    current ? timing.entries[timingKey(current.id, parameters)] : undefined,
+  )
+  let viewStarted = 0
+  $effect(() => {
+    void [view.report, parameters]
+    viewStarted = performance.now()
+  })
+  const cached = $derived(
+    !results.isFetching && queryTiming !== undefined && queryTiming.finishedAt < viewStarted,
+  )
+  let hoveredKey = $state<string | null>(null)
+  let hoveredZone = $state<string | null>(null)
+  let legend = $state.raw<ChartLegendSpec | null>(null)
+  let mapSide = $state.raw<MapSide | null>(null)
+  const mapAvailable = $derived(current ? hasMap(current.id) : false)
+  const mapActive = $derived(mapAvailable && view.display === 'map')
+  const exportHandle = $derived(mapActive ? mapHandle : chartHandle)
   let resultActions = $state<HTMLElement | null>(null)
 </script>
 
@@ -98,84 +134,170 @@
   {:else if !current || !presentation || !level}
     <LoadingState rows={8} />
   {:else}
-    {#key current.id}
-      <PageHeader
-        eyebrow={current.operation}
-        title={presentation.title}
-        subhead={presentation.question}
-      />
-    {/key}
-
-    <FilterPanel allowed={current.filters} />
-
-    <section aria-label="Results" class="panel flex flex-col gap-4 p-6">
-      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-        <div class="flex min-w-0 flex-col gap-2">
-          <h2 class="eyebrow">Results</h2>
-          {#if results.data && results.data.rows.length > 0}
-            <ResultsSummary data={results.data} levelName={levelLabel(presentation, level)} />
-          {:else}
-            <p class="numeric text-sm text-subtle">by {levelLabel(presentation, level)}</p>
-          {/if}
-        </div>
-        <div class="flex items-center gap-2" bind:this={resultActions}>
-          {#if results.isFetching && results.data}
-            <span class="numeric text-xs text-subtle" role="status">Updating…</span>
-          {/if}
-          {#if results.data && results.data.rows.length > 0}
-            <ExportMenu
-              data={results.data}
-              {presentation}
-              operation={current.operation}
-              levelName={levelLabel(presentation, level)}
-              filters={Object.fromEntries(
-                Object.entries(view.filters).filter(([name]) => current.filters.includes(name)),
-              )}
-              chart={chartHandle}
-              anchor={resultActions}
-            />
-          {/if}
-          <Button variant="outline" size="sm" onclick={() => (sqlOpen = true)}>
-            <CodeIcon />
-            SQL
-          </Button>
-        </div>
-      </div>
-
-      <DrillBar
-        {presentation}
-        levels={current.levels}
-        {level}
-        defaultLevel={current.default_level}
-      />
-
-      {#if results.isError}
-        <ErrorState error={results.error} onRetry={retryFailed} onReset={() => view.resetFilters()} />
-      {:else if results.isPending}
-        <LoadingState />
-      {:else if results.data.rows.length === 0}
-        <EmptyState onAction={() => view.resetFilters()} />
-      {:else}
-        <div class:opacity-60={results.isPlaceholderData} class="flex flex-col gap-6 transition-opacity">
-          <ReportChart
-            bind:this={chartHandle}
-            data={results.data}
-            canDrill={(row) => drillFor(row) !== null}
-            onRow={(row) => {
-              const target = drillFor(row)
-              if (target) view.drill(target.label, target.level, target.filters)
-            }}
-          />
-          <ResultsTable
+    <PageHeader
+      operation={current.operation}
+      {presentation}
+      {level}
+      defaultLevel={current.default_level}
+    >
+      <div class="flex items-center gap-1" bind:this={resultActions}>
+        {#if mapAvailable}
+          <ViewToggle />
+        {/if}
+        <QueryStatus
+          fetching={results.isFetching}
+          milliseconds={queryTiming?.milliseconds ?? null}
+          serverMilliseconds={results.data ? results.data.query_ms : null}
+          rows={results.data ? results.data.rows.length : null}
+          {cached}
+        />
+        {#if results.data && results.data.rows.length > 0}
+          <ExportMenu
             data={results.data}
             {presentation}
-            {drillFor}
-            {drillHint}
-            onDrill={(target) => view.drill(target.label, target.level, target.filters)}
+            filters={Object.fromEntries(
+              Object.entries(view.filters).filter(([name]) => current.filters.includes(name)),
+            )}
+            chart={exportHandle}
+            anchor={resultActions}
           />
+        {/if}
+        <Button
+          variant="ghost"
+          size="sm"
+          class="text-muted-foreground"
+          aria-label="Show SQL"
+          onclick={() => (sqlOpen = true)}
+        >
+          <CodeIcon />
+          <span class="hidden sm:inline">SQL</span>
+        </Button>
+      </div>
+    </PageHeader>
+
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/50 px-4 py-2">
+      <FilterPanel allowed={current.filters} />
+      <LevelToggle {presentation} levels={current.levels} {level} />
+    </div>
+
+    <section aria-label="Results" class="relative flex min-h-0 flex-1 flex-col">
+      {#if results.isFetching}
+        <div class="progress-bar" role="progressbar" aria-label="Loading results"></div>
+      {/if}
+      {#if results.isError}
+        <div class="overflow-auto p-4">
+          <ErrorState error={results.error} onRetry={retryFailed} onReset={() => view.resetFilters()} />
+        </div>
+      {:else if results.isPending}
+        <ResultsSkeleton />
+      {:else if results.data.rows.length === 0}
+        <div class="overflow-auto p-4"><EmptyState onAction={() => view.resetFilters()} /></div>
+      {:else}
+        <div
+          class:opacity-60={results.isPlaceholderData}
+          class="flex min-h-0 flex-1 flex-col overflow-y-auto transition-opacity workspace:overflow-hidden"
+        >
+          <div
+            class="flex flex-none flex-col border-b border-border/50 workspace:h-[52dvh] workspace:min-h-[22rem] xl:flex-row xl:workspace:h-[45dvh]"
+          >
+            <aside
+              class="flex shrink-0 flex-col gap-4 border-b border-border/50 p-3 xl:w-64 xl:p-4 xl:overflow-y-auto xl:border-r xl:border-b-0"
+            >
+              <ResultsSummary data={results.data} levelName={levelLabel(presentation, level)} />
+              <p class="voice hidden text-faint xl:block">{presentation.operationNote}</p>
+            </aside>
+
+            <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
+            <div class="relative h-96 min-w-0 flex-none p-3 md:p-4 md:h-auto md:min-h-72 md:min-h-0 md:flex-1">
+              {#if mapActive && level !== MAP_LEVEL}
+                <div class="flex h-full items-center justify-center">
+                  <EmptyState
+                    title="Switch to zone level"
+                    message="switch to zone level to see the map."
+                    actionLabel="Show zones"
+                    onAction={() => view.setLevel(MAP_LEVEL)}
+                  />
+                </div>
+              {:else if mapActive}
+                <MapView
+                  bind:this={mapHandle}
+                  bind:hoveredId={hoveredZone}
+                  bind:side={mapSide}
+                  data={results.data}
+                  {presentation}
+                  selected={view.filters.zone}
+                  onZone={(zone) => view.setFilter('zone', zone)}
+                />
+              {:else}
+                <ReportChart
+                  bind:this={chartHandle}
+                  bind:hoveredKey
+                  bind:legend
+                  data={results.data}
+                  canDrill={(row) => drillFor(row) !== null}
+                  onRow={(row) => {
+                    const target = drillFor(row)
+                    if (target) view.drill(target.label, target.level, target.filters)
+                  }}
+                />
+              {/if}
+            </div>
+
+            {#if mapActive && level === MAP_LEVEL && mapSide}
+              <aside
+                class="flex shrink-0 flex-col gap-6 border-t border-border/50 p-4 md:w-60 md:overflow-y-auto md:border-t-0 md:border-l xl:w-72 2xl:w-80"
+              >
+                {#if mapSide.detail}
+                  <ZoneDetail
+                    zone={mapSide.detail.zone}
+                    borough={mapSide.detail.borough}
+                    stats={mapSide.detail.stats}
+                    onClear={() => view.setFilter('zone', null)}
+                  />
+                {/if}
+                {#if mapSide.ranking.length > 0}
+                  <ZoneRanking
+                    title={mapSide.title}
+                    items={mapSide.ranking}
+                    selected={view.filters.zone}
+                    bind:hoveredId={hoveredZone}
+                    onSelect={(id) => view.setFilter('zone', id === view.filters.zone ? null : id)}
+                  />
+                {/if}
+              </aside>
+            {:else if !mapActive && legend}
+              <aside
+                class="shrink-0 border-t border-border/50 p-4 md:w-60 md:overflow-y-auto md:border-t-0 md:border-l xl:w-72 2xl:w-80"
+              >
+                <ChartLegend
+                  {legend}
+                  bind:hoveredKey
+                  canSelect={(index) => {
+                    const row = chartHandle?.rowAt(index)
+                    return row ? drillFor(row) !== null : false
+                  }}
+                  onSelect={(index) => {
+                    const row = chartHandle?.rowAt(index)
+                    const target = row ? drillFor(row) : null
+                    if (target) view.drill(target.label, target.level, target.filters)
+                  }}
+                />
+              </aside>
+            {/if}
+            </div>
+          </div>
+
+          <div class="relative flex max-h-[36rem] min-h-96 flex-col bg-background workspace:max-h-none workspace:min-h-0 workspace:flex-1">
+            <ResultsTable
+              data={results.data}
+              {presentation}
+              {drillFor}
+              {drillHint}
+              onDrill={(target) => view.drill(target.label, target.level, target.filters)}
+            />
+          </div>
         </div>
       {/if}
-      <p class="voice text-faint">{presentation.operationNote}</p>
     </section>
 
     <SqlSheet

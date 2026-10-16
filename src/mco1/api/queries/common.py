@@ -10,6 +10,7 @@ FILTER_CLAUSES = {
     "payment_type": "f.payment_type_key = %(payment_type)s",
     "vendor": "f.vendor_key = %(vendor)s",
     "rate_code": "f.rate_code_key = %(rate_code)s",
+    "taxi_type": "f.taxi_type_key = %(taxi_type)s",
 }
 
 DATE_FILTERS = ("date_from", "date_to")

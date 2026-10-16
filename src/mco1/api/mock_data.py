@@ -2,9 +2,10 @@
 # in the column order of that report and level (see "columns" in reports.py).
 # Use numbers from the hand-made sample in tests/fixtures/sample_trips.sql, so the
 # mock looks like real data.
-def _pivot_row(label: str, counts: dict[int, int]) -> tuple:
+def _pivot_row(label: str, counts: dict[int, int], key: int | None = None) -> tuple:
     hours = [counts.get(hour, 0) for hour in range(24)]
-    return (label, *hours, sum(hours))
+    keys = () if key is None else (key,)
+    return (label, *keys, *hours, sum(hours))
 
 
 MOCK_ROWS: dict[str, dict[str, list[tuple]]] = {
@@ -16,8 +17,8 @@ MOCK_ROWS: dict[str, dict[str, list[tuple]]] = {
             ("Not recorded", 2, 15.00, 6.67),
         ],
         "zone": [
-            ("Alphabet City", 13, 19.17, 15.19),
-            ("Battery Park", 9, 16.67, 14.67),
+            ("Alphabet City", 4, 13, 19.17, 15.19),
+            ("Battery Park", 12, 9, 16.67, 14.67),
         ],
         "hour": [
             (8, 8, 17.14, 15.00),
@@ -28,11 +29,11 @@ MOCK_ROWS: dict[str, dict[str, list[tuple]]] = {
     },
     "pivot": {
         "zone": [
-            _pivot_row("Alphabet City", {8: 8, 9: 2, 10: 2, 23: 1}),
-            _pivot_row("Astoria", {8: 2, 9: 1, 14: 1, 17: 5}),
-            _pivot_row("Battery Park", {0: 2, 8: 1, 9: 2, 10: 1, 12: 1, 22: 2}),
-            _pivot_row("Boerum Hill", {17: 4, 22: 1}),
-            _pivot_row("Not recorded", {8: 1, 17: 1}),
+            _pivot_row("Alphabet City", {8: 8, 9: 2, 10: 2, 23: 1}, 4),
+            _pivot_row("Astoria", {8: 2, 9: 1, 14: 1, 17: 5}, 7),
+            _pivot_row("Battery Park", {0: 2, 8: 1, 9: 2, 10: 1, 12: 1, 22: 2}, 12),
+            _pivot_row("Boerum Hill", {17: 4, 22: 1}, 25),
+            _pivot_row("Not recorded", {8: 1, 17: 1}, -1),
         ],
         "borough": [
             _pivot_row("Manhattan", {0: 2, 8: 9, 9: 4, 10: 3, 12: 1, 22: 2, 23: 1}),

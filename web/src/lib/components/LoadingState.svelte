@@ -30,7 +30,7 @@
     <div class="flex flex-col gap-2">
       {#each Array.from({ length: rows }, (_, index) => index) as index (index)}
         <div
-          class="shimmer h-9 rounded-xl bg-hl-low"
+          class="shimmer h-9 rounded-sm bg-hl-low"
           style:opacity={1 - index * (0.6 / rows)}
         ></div>
       {/each}

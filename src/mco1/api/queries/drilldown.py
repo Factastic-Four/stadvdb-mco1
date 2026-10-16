@@ -12,6 +12,7 @@ LEVELS = {
     },
     "zone": {
         "label": "l.zone",
+        "key": "l.location_key",
         "group_by": "l.location_key, l.zone",
     },
     "hour": {
@@ -23,15 +24,21 @@ LEVELS = {
 DEFAULT_LEVEL = "borough"
 NEXT_LEVEL = {"borough": "zone", "zone": "hour", "hour": None}
 COLUMNS = ["label", "trips", "avg_fare", "tip_pct"]
+ZONE_COLUMNS = ["label", "location_key", "trips", "avg_fare", "tip_pct"]
+
+
+def columns_for(level: str) -> list[str]:
+    return ZONE_COLUMNS if level == "zone" else COLUMNS
 
 
 def build_drilldown(level: str, filters: dict | None) -> tuple[str, dict]:
     check_level(level, LEVELS)
     where, parameters = build_where(filters)
     spec = LEVELS[level]
+    key = f"{spec['key']} AS location_key,\n               " if "key" in spec else ""
     query = f"""
         SELECT {spec["label"]} AS label,
-               COUNT(*) AS trips,
+               {key}COUNT(*) AS trips,
                ROUND(AVG(f.fare_amount), 2) AS avg_fare,
                {TIP_PCT_SQL} AS tip_pct
         FROM warehouse.fact_trip AS f

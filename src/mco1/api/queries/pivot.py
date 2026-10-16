@@ -7,7 +7,14 @@ from mco1.api.queries.common import build_where, check_level
 
 HOURS = range(24)
 HOUR_COLUMNS = [f"h{hour:02d}" for hour in HOURS]
-COLUMNS = ["label", *HOUR_COLUMNS, "total"]
+COLUMNS = ["label", "location_key", *HOUR_COLUMNS, "total"]
+BOROUGH_COLUMNS = ["label", *HOUR_COLUMNS, "total"]
+
+
+def columns_for(level: str) -> list[str]:
+    return COLUMNS if level == "zone" else BOROUGH_COLUMNS
+
+
 HOUR_SELECT = ",\n               ".join(
     f"COUNT(*) FILTER (WHERE f.pickup_hour_key = {hour}) AS h{hour:02d}"
     for hour in HOURS
@@ -16,6 +23,7 @@ HOUR_SELECT = ",\n               ".join(
 LEVELS = {
     "zone": {
         "label": "l.zone",
+        "key": "l.location_key",
         "group_by": "l.location_key, l.zone",
     },
     "borough": {
@@ -32,9 +40,10 @@ def build_pivot(level: str, filters: dict | None) -> tuple[str, dict]:
     check_level(level, LEVELS)
     where, parameters = build_where(filters)
     spec = LEVELS[level]
+    key = f"{spec['key']} AS location_key,\n               " if "key" in spec else ""
     query = f"""
         SELECT {spec["label"]} AS label,
-               {HOUR_SELECT},
+               {key}{HOUR_SELECT},
                COUNT(*) AS total
         FROM warehouse.fact_trip AS f
         JOIN warehouse.dim_location AS l ON l.location_key = f.pickup_location_key

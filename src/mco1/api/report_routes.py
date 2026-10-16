@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Annotated
 
 import psycopg
@@ -44,6 +45,7 @@ class ReportRequest:
         payment_type: str | None = None,
         vendor: str | None = None,
         rate_code: str | None = None,
+        taxi_type: str | None = None,
     ) -> None:
         # Filter values arrive as text so that a bad value is a clear 400, not a 422.
         if report_id not in reports.REPORTS:
@@ -61,6 +63,7 @@ class ReportRequest:
             "payment_type": payment_type,
             "vendor": vendor,
             "rate_code": rate_code,
+            "taxi_type": taxi_type,
         }
         try:
             self.filters = reports.parse_filters(raw)
@@ -78,6 +81,7 @@ async def get_report(
     report = report_request.report
     level = report_request.level
     settings = request.app.state.settings
+    query_ms = 0.0
     if settings.mock_mode:
         rows = reports.mock_rows(report_request.report_id, level)
     elif report["run"] is None:
@@ -86,10 +90,10 @@ async def get_report(
             f"Report '{report_request.report_id}' is not implemented yet.",
         )
     else:
-        rows = await _run_query(
+        rows, query_ms = await _run_query(
             report["run"], pool, settings, level, report_request.filters
         )
-    return reports.shape_response(report_request.report_id, level, rows)
+    return reports.shape_response(report_request.report_id, level, rows, query_ms)
 
 
 @router.get("/{report_id}/sql", response_model=SqlResponse, responses=ERRORS)
@@ -115,12 +119,14 @@ async def get_report_sql(
     }
 
 
-async def _run_query(run, pool, settings, level, filters) -> list[dict]:
+async def _run_query(run, pool, settings, level, filters) -> tuple[list[dict], float]:
     try:
         async with pool.connection(
             timeout=settings.database_pool_timeout_seconds
         ) as conn:
-            return await run(conn, level, filters)
+            started = time.perf_counter()
+            rows = await run(conn, level, filters)
+            return rows, round((time.perf_counter() - started) * 1000, 1)
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     except psycopg.errors.QueryCanceled as error:

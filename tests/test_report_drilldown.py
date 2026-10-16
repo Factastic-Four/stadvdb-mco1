@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from mco1.api.queries.drilldown import build_drilldown, drilldown
+from mco1.api.queries.drilldown import ZONE_COLUMNS, build_drilldown, drilldown
 
 
 def as_tuples(rows: list[dict]) -> list[tuple]:
@@ -47,6 +47,20 @@ async def test_given_manhattan_when_drilling_by_zone_then_matches_hand_numbers(
             ("Battery Park", 9, 16.67, 14.67),
         ]
     )
+
+
+@pytest.mark.anyio
+async def test_given_zone_level_when_drilling_then_rows_carry_the_location_key(
+    connection,
+) -> None:
+    rows = await drilldown(connection, "zone", {"borough": "Manhattan"})
+
+    assert [(r["label"], r["location_key"]) for r in rows] == [
+        ("Alphabet City", 4),
+        ("Battery Park", 12),
+    ]
+    assert list(rows[0]) == ZONE_COLUMNS
+    assert "location_key" not in (await drilldown(connection))[0]
 
 
 @pytest.mark.anyio

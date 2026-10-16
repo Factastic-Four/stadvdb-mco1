@@ -13,8 +13,8 @@
 
 <div class="aurora-bg" aria-hidden="true"></div>
 
-<div class="flex min-h-screen flex-col">
-  <header class="glass sticky top-0 z-10 rounded-none border-x-0 border-t-0">
+<div class="flex min-h-dvh flex-col pb-[env(safe-area-inset-bottom)] workspace:h-dvh workspace:overflow-hidden">
+  <header class="glass sticky top-0 z-20 shrink-0 rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
     <div class="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
       <Button
         variant="ghost"
@@ -33,13 +33,11 @@
     </div>
   </header>
 
-  <div class="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 py-6 sm:px-6 lg:py-8">
-    <aside class="hidden w-64 shrink-0 lg:block">
-      <div class="sticky top-22">
-        {@render nav(() => {})}
-      </div>
+  <div class="flex min-h-0 w-full flex-1 workspace:overflow-hidden">
+    <aside class="hidden w-64 shrink-0 overflow-y-auto border-r border-border/50 p-4 lg:block">
+      {@render nav(() => {})}
     </aside>
-    <main class="flex min-w-0 flex-1 flex-col gap-6">
+    <main class="flex min-h-0 min-w-0 flex-1 flex-col">
       {@render children()}
     </main>
   </div>

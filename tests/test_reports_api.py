@@ -121,6 +121,7 @@ async def test_given_mock_mode_when_requesting_any_level_then_shape_is_the_contr
             "columns",
             "rows",
             "totals",
+            "query_ms",
         }
         assert body["report"] == "example"
         assert body["level"] == level
@@ -166,6 +167,7 @@ async def validating_client(request) -> AsyncIterator[httpx.AsyncClient]:
         ),
         ({"zone": "Astoria"}, "zone must be a whole number"),
         ({"vendor": "1.5"}, "vendor must be a whole number"),
+        ({"taxi_type": "green"}, "taxi_type must be a whole number"),
     ],
 )
 @pytest.mark.anyio
@@ -229,6 +231,41 @@ async def test_given_real_mode_when_requesting_report_then_rows_match_hand_numbe
         ["Not recorded", 2],
     ]
     assert body["totals"] == {"trips": 38}
+
+
+@pytest.mark.anyio
+async def test_given_real_mode_when_requesting_report_then_query_ms_is_reported(
+    real_client: httpx.AsyncClient,
+) -> None:
+    body = (await real_client.get("/api/reports/example")).json()
+
+    assert isinstance(body["query_ms"], float)
+    assert body["query_ms"] > 0
+
+
+@pytest.mark.anyio
+async def test_given_taxi_type_all_when_requesting_report_then_rows_equal_no_filter(
+    real_client: httpx.AsyncClient,
+) -> None:
+    plain = (await real_client.get("/api/reports/example")).json()
+    everything = (
+        await real_client.get("/api/reports/example", params={"taxi_type": "all"})
+    ).json()
+
+    assert everything["rows"] == plain["rows"]
+    assert everything["totals"] == plain["totals"]
+
+
+@pytest.mark.anyio
+async def test_given_taxi_type_when_requesting_sql_then_it_is_a_bound_parameter(
+    real_client: httpx.AsyncClient,
+) -> None:
+    body = (
+        await real_client.get("/api/reports/example/sql", params={"taxi_type": "2"})
+    ).json()
+
+    assert "f.taxi_type_key = %(taxi_type)s" in body["sql"]
+    assert body["parameters"] == {"taxi_type": 2}
 
 
 @pytest.mark.anyio

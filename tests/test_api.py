@@ -193,6 +193,12 @@ async def test_given_database_unavailable_when_checking_readiness_then_503_is_sa
             [{"id": 99, "label": "Not recorded"}],
         ),
         (
+            "/api/filters/taxi-types",
+            "warehouse.dim_taxi_type",
+            [{"id": 2, "label": "Green"}],
+            [{"id": 2, "label": "Green"}],
+        ),
+        (
             "/api/filters/trip-types",
             "warehouse.dim_trip_type",
             [{"id": 3, "label": "Not recorded"}],

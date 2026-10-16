@@ -39,6 +39,7 @@ class ReportResponse(BaseModel):
     columns: list[str]
     rows: list[list[Any]]
     totals: dict[str, Any]
+    query_ms: float
 
 
 class SqlResponse(BaseModel):

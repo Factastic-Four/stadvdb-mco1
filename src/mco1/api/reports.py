@@ -14,9 +14,11 @@ SHARED_FILTERS = (
     "payment_type",
     "vendor",
     "rate_code",
+    "taxi_type",
 )
 
-INTEGER_FILTERS = ("zone", "payment_type", "vendor", "rate_code")
+INTEGER_FILTERS = ("zone", "payment_type", "vendor", "rate_code", "taxi_type")
+ALL_VALUE = "all"
 DATE_FILTERS = ("date_from", "date_to")
 
 
@@ -48,7 +50,7 @@ REPORTS: dict[str, dict] = {
         "levels": tuple(drilldown.LEVELS),
         "default_level": drilldown.DEFAULT_LEVEL,
         "filters": SHARED_FILTERS,
-        "columns": lambda level: drilldown.COLUMNS,
+        "columns": drilldown.columns_for,
         "totals": _sum_trips,
         "next_level": drilldown.NEXT_LEVEL.get,
         "run": drilldown.drilldown,
@@ -60,7 +62,7 @@ REPORTS: dict[str, dict] = {
         "levels": tuple(pivot.LEVELS),
         "default_level": pivot.DEFAULT_LEVEL,
         "filters": SHARED_FILTERS,
-        "columns": lambda level: pivot.COLUMNS,
+        "columns": pivot.columns_for,
         "totals": pivot.column_totals,
         "next_level": pivot.NEXT_LEVEL.get,
         "run": pivot.pivot,
@@ -124,6 +126,8 @@ def parse_filters(raw: dict[str, str | None]) -> dict:
     for name, text in raw.items():
         if text is None or text == "":
             continue
+        if name == "taxi_type" and text.lower() == ALL_VALUE:
+            continue
         filters[name] = _parse_one(name, text)
     return filters
 
@@ -169,7 +173,9 @@ def json_parameters(parameters: dict) -> dict:
     }
 
 
-def shape_response(report_id: str, level: str, rows: list[dict]) -> dict:
+def shape_response(
+    report_id: str, level: str, rows: list[dict], query_ms: float = 0.0
+) -> dict:
     report = REPORTS[report_id]
     columns = report["columns"](level)
     totals = {name: _json_value(v) for name, v in report["totals"](rows).items()}
@@ -180,6 +186,7 @@ def shape_response(report_id: str, level: str, rows: list[dict]) -> dict:
         "columns": columns,
         "rows": [[_json_value(row[name]) for name in columns] for row in rows],
         "totals": totals,
+        "query_ms": query_ms,
     }
 
 

@@ -6,7 +6,7 @@ from psycopg.rows import DictRow
 from mco1.api.queries.common import build_where, check_level
 
 COLUMNS = ["borough", "period", "rate_code", "trips", "share", "avg_fare"]
-FILTERS = ("date_from", "date_to", "borough", "payment_type", "vendor")
+FILTERS = ("date_from", "date_to", "borough", "payment_type", "vendor", "taxi_type")
 DEFAULT_LEVEL = "month"
 NEXT_LEVEL = {"year": "month", "month": None}
 
