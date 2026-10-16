@@ -3,6 +3,7 @@
 import gzip
 import shutil
 
+import psycopg
 import pytest
 from tiny_csv import tiny_rows, write_csv
 
@@ -94,3 +95,42 @@ def test_given_an_env_file_when_setting_up_then_it_is_left_alone(tmp_path, monke
     setup.ensure_env_file()
 
     assert (tmp_path / ".env").read_text() == "MINE=1"
+
+
+def test_given_data_when_optimizing_then_indexes_and_views_exist_then_drop_removes(
+    etl_database, tmp_path
+):
+    folder = tmp_path / "clean"
+    folder.mkdir()
+    write_csv(folder / "green_taxi.csv", tiny_rows())
+    setup.prepare_and_load(folder, etl_database)
+
+    setup.apply_optimizations(etl_database)
+    setup.apply_optimizations(etl_database)
+
+    with psycopg.connect(etl_database, autocommit=True) as conn:
+        indexes = {
+            row[0]
+            for row in conn.execute(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'warehouse'"
+            )
+        }
+        views = {
+            row[0]: row[1]
+            for row in conn.execute(
+                "SELECT matviewname, ispopulated FROM pg_matviews"
+                " WHERE schemaname = 'warehouse'"
+            )
+        }
+        trips = conn.execute("SELECT sum(trips) FROM warehouse.mv_trip_a").fetchone()
+        assert {"ix_fact_trip_pivot", "ix_fact_trip_rollup"} <= indexes
+        assert views == {"mv_trip_a": True, "mv_trip_b": True, "mv_trip_c": True}
+        assert trips == (TINY_ROWS,)
+
+        drop = setup.ROOT / "schema" / "drop_optimizations.sql"
+        for statement in setup.sql_statements(drop.read_text()):
+            conn.execute(statement)
+        left = conn.execute(
+            "SELECT count(*) FROM pg_matviews WHERE schemaname = 'warehouse'"
+        ).fetchone()
+        assert left == (0,)

@@ -54,7 +54,7 @@ REPORTS: dict[str, dict] = {
         "totals": _sum_trips,
         "next_level": drilldown.NEXT_LEVEL.get,
         "run": drilldown.drilldown,
-        "build": drilldown.build_drilldown,
+        "build": drilldown.build_for_version,
     },
     "pivot": {
         "title": "Trips by pickup zone and hour",
@@ -66,7 +66,7 @@ REPORTS: dict[str, dict] = {
         "totals": pivot.column_totals,
         "next_level": pivot.NEXT_LEVEL.get,
         "run": pivot.pivot,
-        "build": pivot.build_pivot,
+        "build": pivot.build_for_version,
     },
     "rollup": {
         "title": "Revenue and trips by year, month and day",
@@ -78,7 +78,7 @@ REPORTS: dict[str, dict] = {
         "totals": rollup.grand_totals,
         "next_level": rollup.NEXT_LEVEL.get,
         "run": rollup.rollup,
-        "build": rollup.build_rollup,
+        "build": rollup.build_for_version,
     },
     "cardtip": {
         "title": "Card tipping by borough and weekday/weekend",
@@ -90,7 +90,7 @@ REPORTS: dict[str, dict] = {
         "totals": cardtip.grand_totals,
         "next_level": cardtip.NEXT_LEVEL.get,
         "run": cardtip.cardtip,
-        "build": cardtip.build_cardtip,
+        "build": cardtip.build_for_version,
     },
     "rate_share": {
         "title": "Rate code share and average fare by borough and month",
@@ -102,7 +102,7 @@ REPORTS: dict[str, dict] = {
         "totals": rateshare.sum_trips,
         "next_level": rateshare.NEXT_LEVEL.get,
         "run": rateshare.rateshare,
-        "build": rateshare.build_rateshare,
+        "build": rateshare.build_for_version,
     },
 }
 

@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 import pytest
+from psycopg import sql
 
 from mco1.api import reports
 from mco1.api.queries import cardtip, drilldown, pivot, rateshare, rollup
@@ -53,6 +54,14 @@ async def split_connection(connection):
             "UPDATE warehouse.fact_trip SET taxi_type_key = "
             "CASE WHEN pickup_hour_key >= 12 THEN 2 ELSE 1 END"
         )
+        cursor = await connection.execute(
+            "SELECT schemaname || '.' || matviewname AS name FROM pg_matviews"
+            " WHERE schemaname = 'warehouse'"
+        )
+        for row in await cursor.fetchall():
+            await connection.execute(
+                sql.SQL("REFRESH MATERIALIZED VIEW {}").format(sql.SQL(row["name"]))
+            )
         yield connection
 
 

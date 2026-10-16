@@ -3,7 +3,14 @@ from typing import LiteralString, cast
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
-from mco1.api.queries.common import build_where, check_level
+from mco1.api.queries.common import (
+    FACT,
+    Source,
+    build_where,
+    check_level,
+    split_where,
+)
+from mco1.api.queries.summary import build_for_run, build_static
 
 COLUMNS = ["row_type", "label", "trips", "revenue"]
 DEFAULT_LEVEL = "month"
@@ -84,6 +91,52 @@ async def rollup(
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
 ) -> list[dict]:
-    query, parameters = build_rollup(level, filters)
+    query, parameters = await build_for_run(
+        connection, "rollup", level, filters, build_rollup, build_rollup_rewrite
+    )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
+
+
+def build_rollup_rewrite(
+    level: str, filters: dict | None, source: Source = FACT
+) -> tuple[str, dict]:
+    check_level(level, LEVELS)
+    fact_where, dimension_where, parameters = split_where(filters)
+    spec = LEVELS[level]
+    columns = ", ".join(spec["columns"])
+    needs_location = bool(dimension_where)
+    inner_keys = "f.pickup_date_key" + (
+        ", f.pickup_location_key" if needs_location else ""
+    )
+    location_join = (
+        "JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key"
+        if needs_location
+        else ""
+    )
+    query = f"""
+        WITH g AS (
+            SELECT {inner_keys},
+                   {source.trips} AS trips,
+                   {source.total_sum} AS revenue
+            FROM {source.table} AS f
+            {fact_where}
+            GROUP BY {inner_keys}
+        )
+        SELECT {row_type_sql(spec["columns"], spec["row_types"])} AS row_type,
+               {spec["label"]} AS label,
+               SUM(g.trips)::bigint AS trips,
+               SUM(g.revenue) AS revenue
+        FROM g
+        JOIN warehouse.dim_date AS d ON d.date_key = g.pickup_date_key
+        {location_join}
+        {dimension_where}
+        GROUP BY ROLLUP ({columns})
+        HAVING SUM(g.trips) > 0
+        ORDER BY {columns}
+    """
+    return query, parameters
+
+
+def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
+    return build_static("rollup", level, filters, build_rollup, build_rollup_rewrite)

@@ -5,6 +5,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+QUERY_VERSIONS = ("original", "rewrite", "index", "mv")
+
+
+def query_version() -> str:
+    version = os.getenv("MCO1_QUERY_VERSION", "original")
+    if version not in QUERY_VERSIONS:
+        choices = ", ".join(QUERY_VERSIONS)
+        raise ValueError(f"MCO1_QUERY_VERSION must be one of: {choices}")
+    return version
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -16,6 +26,7 @@ class Settings:
     database_connect_timeout_seconds: int = 3
     database_statement_timeout_milliseconds: int = 10_000
     mock_mode: bool = False
+    query_version: str = "original"
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -36,6 +47,7 @@ class Settings:
                 os.getenv("DATABASE_STATEMENT_TIMEOUT_MILLISECONDS", "10000")
             ),
             mock_mode=os.getenv("MCO1_MOCK", "0") == "1",
+            query_version=query_version(),
         )
 
 

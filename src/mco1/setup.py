@@ -28,6 +28,10 @@ CLEAN_DIR = ROOT / "data" / "clean"
 PIPELINE_DIR = ROOT / "scripts" / "etl"
 ENV_FILE = ROOT / ".env"
 ENV_EXAMPLE = ROOT / ".env.example"
+OPTIMIZATION_FILES = (
+    ROOT / "schema" / "optimizations.sql",
+    ROOT / "schema" / "summary_tables.sql",
+)
 
 # .env.example holds your_* placeholders. A local development database needs no
 # secret, so setup fills them with these defaults (the database is only reachable
@@ -38,7 +42,10 @@ ENV_DEFAULTS = {
     "your_database_name": "mco1",
 }
 GREEN_FILE = "green_taxi.csv"
-DOCKER_DOWN_MESSAGE = "Start Docker Desktop and run this again."
+DOCKER_DOWN_MESSAGE = (
+    "Docker is not running. Start Docker Desktop (macOS, Windows) or run "
+    "`sudo systemctl start docker` (Linux), then run this again."
+)
 UV_MISSING_MESSAGE = (
     "uv is not installed. See https://docs.astral.sh/uv/ and run this again."
 )
@@ -153,8 +160,26 @@ def prepare_and_load(folder: Path, url: str, full: bool = True) -> int:
     return rows
 
 
+def sql_statements(text: str) -> list[str]:
+    """One statement per item. VACUUM cannot run inside a multi-statement string."""
+    return [part.strip() for part in text.split(";") if part.strip()]
+
+
+def apply_optimizations(url: str) -> None:
+    step("6. Building indexes and summary tables...")
+    with psycopg.connect(url, autocommit=True) as conn:
+        for path in OPTIMIZATION_FILES:
+            for statement in sql_statements(path.read_text()):
+                conn.execute(statement)
+
+
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser.add_argument(
+        "--skip-optimizations",
+        action="store_true",
+        help="do not build the indexes and summary tables after loading",
+    )
     parser.add_argument(
         "--full",
         action="store_true",
@@ -171,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
         check_docker()
         start_database()
         prepare_and_load(CLEAN_DIR, database_url(), arguments.full)
+        if not arguments.skip_optimizations:
+            apply_optimizations(database_url())
     except ValueError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1

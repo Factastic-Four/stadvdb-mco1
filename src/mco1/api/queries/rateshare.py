@@ -3,7 +3,14 @@ from typing import LiteralString, cast
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
-from mco1.api.queries.common import build_where, check_level
+from mco1.api.queries.common import (
+    FACT,
+    Source,
+    build_where,
+    check_level,
+    split_where,
+)
+from mco1.api.queries.summary import build_for_run, build_static
 
 COLUMNS = ["borough", "period", "rate_code", "trips", "share", "avg_fare"]
 FILTERS = ("date_from", "date_to", "borough", "payment_type", "vendor", "taxi_type")
@@ -58,6 +65,59 @@ async def rateshare(
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
 ) -> list[dict]:
-    query, parameters = build_rateshare(level, filters)
+    query, parameters = await build_for_run(
+        connection,
+        "rate_share",
+        level,
+        filters,
+        build_rateshare,
+        build_rateshare_rewrite,
+    )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
+
+
+def build_rateshare_rewrite(
+    level: str, filters: dict | None, source: Source = FACT
+) -> tuple[str, dict]:
+    check_level(level, LEVELS)
+    fact_where, dimension_where, parameters = split_where(filters)
+    spec = LEVELS[level]
+    period_columns = spec["period_columns"]
+    query = f"""
+        WITH g AS (
+            SELECT f.pickup_location_key,
+                   f.pickup_date_key,
+                   f.rate_code_key,
+                   {source.trips} AS trips,
+                   {source.fare_sum} AS fare_sum,
+                   {source.fare_count} AS fare_count
+            FROM {source.table} AS f
+            {fact_where}
+            GROUP BY f.pickup_location_key, f.pickup_date_key, f.rate_code_key
+        )
+        SELECT l.borough AS borough,
+               {spec["period"]} AS period,
+               r.rate_code_name AS rate_code,
+               SUM(g.trips)::bigint AS trips,
+               ROUND(
+                   100.0 * SUM(g.trips)
+                   / SUM(SUM(g.trips)) OVER (PARTITION BY l.borough, {period_columns}),
+                   2
+               ) AS share,
+               ROUND(SUM(g.fare_sum) / NULLIF(SUM(g.fare_count), 0), 2) AS avg_fare
+        FROM g
+        JOIN warehouse.dim_location AS l ON l.location_key = g.pickup_location_key
+        JOIN warehouse.dim_date AS d ON d.date_key = g.pickup_date_key
+        JOIN warehouse.dim_rate_code AS r ON r.rate_code_key = g.rate_code_key
+        {dimension_where}
+        GROUP BY l.borough, {period_columns}, r.rate_code_key, r.rate_code_name
+        ORDER BY l.borough, {period_columns}, trips DESC, r.rate_code_name
+    """
+    return query, parameters
+
+
+def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
+    return build_static(
+        "rate_share", level, filters, build_rateshare, build_rateshare_rewrite
+    )

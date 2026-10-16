@@ -1,0 +1,84 @@
+import pytest
+
+from mco1.api.queries import drilldown, pivot, rateshare, rollup
+from mco1.api.queries.summary import (
+    VIEW_A,
+    VIEW_B,
+    VIEW_C,
+    build_for_run,
+    choose_static,
+)
+from mco1.setup import ROOT, sql_statements
+
+SUMMARY_FILE = ROOT / "schema" / "summary_tables.sql"
+DROP_FILE = ROOT / "schema" / "drop_optimizations.sql"
+
+
+@pytest.mark.parametrize(
+    ("report", "level", "filters", "expected"),
+    [
+        ("drilldown", "borough", {}, VIEW_A),
+        ("drilldown", "zone", {"payment_type": 1, "taxi_type": 2}, VIEW_A),
+        ("drilldown", "hour", {"borough": "Manhattan"}, VIEW_B),
+        ("drilldown", "zone", {"rate_code": 1}, VIEW_C),
+        ("drilldown", "hour", {"rate_code": 1}, None),
+        ("pivot", "zone", {}, VIEW_B),
+        ("pivot", "borough", {"rate_code": 1}, None),
+        ("rollup", "day", {"vendor": 1}, VIEW_A),
+        ("rollup", "month", {"rate_code": 2}, VIEW_C),
+        ("cardtip", "borough_daytype", {"borough": "Manhattan"}, VIEW_A),
+        ("rate_share", "month", {"payment_type": 1}, VIEW_C),
+    ],
+)
+def test_given_report_level_and_filters_when_choosing_then_the_covering_table(
+    report: str, level: str, filters: dict, expected: str | None
+) -> None:
+    assert choose_static(report, level, filters) == expected
+
+
+@pytest.mark.anyio
+async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows(
+    connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("MCO1_QUERY_VERSION", "mv")
+    original = drilldown.build_drilldown
+    rewrite = drilldown.build_drilldown_rewrite
+    async with connection.transaction(force_rollback=True):
+        for statement in sql_statements(DROP_FILE.read_text()):
+            await connection.execute(statement)
+
+        missing_sql, _ = await build_for_run(
+            connection, "drilldown", "zone", {}, original, rewrite
+        )
+        assert missing_sql == original("zone", {})[0]
+        fallback_rows = await drilldown.drilldown(connection, "zone", {})
+        assert sum(row["trips"] for row in fallback_rows) == 38
+
+        for statement in sql_statements(SUMMARY_FILE.read_text()):
+            await connection.execute(statement)
+
+        covered_sql, _ = await build_for_run(
+            connection, "drilldown", "zone", {}, original, rewrite
+        )
+        assert "warehouse.mv_trip_a" in covered_sql
+        uncovered_sql, _ = await build_for_run(
+            connection, "drilldown", "hour", {"rate_code": 1}, original, rewrite
+        )
+        assert uncovered_sql == original("hour", {"rate_code": 1})[0]
+
+        monkeypatch.setenv("MCO1_QUERY_VERSION", "original")
+        expected = {
+            "drilldown": await drilldown.drilldown(connection, "zone", {}),
+            "pivot": await pivot.pivot(connection, "zone", {}),
+            "rollup": await rollup.rollup(connection, "day", {}),
+            "rate_share": await rateshare.rateshare(connection, "month", {}),
+        }
+        monkeypatch.setenv("MCO1_QUERY_VERSION", "mv")
+        assert (
+            await drilldown.drilldown(connection, "zone", {}) == expected["drilldown"]
+        )
+        assert await pivot.pivot(connection, "zone", {}) == expected["pivot"]
+        assert await rollup.rollup(connection, "day", {}) == expected["rollup"]
+        assert (
+            await rateshare.rateshare(connection, "month", {}) == expected["rate_share"]
+        )

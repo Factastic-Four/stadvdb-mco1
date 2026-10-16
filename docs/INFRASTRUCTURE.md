@@ -78,6 +78,7 @@ The container can read the Parquet and CSV files (for example, with `COPY` or `f
 | `DATABASE_CONNECT_TIMEOUT_SECONDS`       | API            | Maximum PostgreSQL connection attempt                          |
 | `DATABASE_STATEMENT_TIMEOUT_MILLISECONDS`| API            | Server-side maximum statement duration                         |
 | `MCO1_MOCK`                              | API            | `1` makes `/api/reports` return fixed fake rows without querying the database |
+| `MCO1_QUERY_VERSION`                     | API, bench     | `original` (default) or `rewrite`. `rewrite` runs the pre-aggregating version of every report query (same rows, same order). Read on every query, so it can be set per process |
 
 `DATABASE_URL` format: `postgresql://<user>:<password>@localhost:5432/<database>`. It must match the three values above. Replace every `your_*` placeholder after copying `.env.example`; never commit `.env` or real credentials.
 

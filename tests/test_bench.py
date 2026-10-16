@@ -118,3 +118,45 @@ def test_given_synthetic_fact_table_when_benchmarking_then_refuses_and_writes_no
             conn.execute("COMMENT ON TABLE warehouse.fact_trip IS NULL")
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_given_quick_when_benchmarking_then_three_runs_and_two_filter_sets(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    rows, metadata = run_bench(sample_database_url, tmp_path, "--quick")
+
+    assert metadata["quick"] is True
+    assert metadata["runs_per_query"] == bench.QUICK_RUNS == 3
+    assert metadata["warm_up_runs"] == 1
+    assert {row["filters"] for row in rows} == {
+        "none",
+        "borough=Manhattan;date_from=2025-03-01;date_to=2025-03-31",
+    }
+    assert len(rows) == 2 * 2 * 3
+    assert {row["run"] for row in rows} == {"1", "2", "3"}
+
+
+def test_given_interleave_when_benchmarking_then_one_csv_per_version(
+    sample_database_url: str, tmp_path: Path
+) -> None:
+    code = bench.main(
+        [
+            "--database-url", sample_database_url,
+            "--out-dir", str(tmp_path),
+            "--label", "turns",
+            "--interleave",
+            "--versions", "original,rewrite",
+            "--runs", "2",
+        ]
+    )  # fmt: skip
+
+    assert code == 0
+    for version in ("original", "rewrite"):
+        csv_file = next(tmp_path.glob(f"turns-*-{version}.csv"))
+        with open(csv_file, newline="") as file:
+            rows = list(csv.DictReader(file))
+        assert {row["version"] for row in rows} == {version}
+        assert len(rows) == 2 * 2 * 2
+    metadata = json.loads(next(tmp_path.glob("turns-*.json")).read_text())
+    assert metadata["interleaved_versions"] == ["original", "rewrite"]
+    assert "running_containers" in (metadata["docker"] or {"running_containers": []})

@@ -1,4 +1,7 @@
 from datetime import date
+from typing import NamedTuple
+
+from mco1.config import query_version
 
 # Every report joins fact_trip as "f" and dim_location (pickup) as "l".
 # Each filter is a fixed SQL fragment. The value is always a bound parameter.
@@ -14,6 +17,18 @@ FILTER_CLAUSES = {
 }
 
 DATE_FILTERS = ("date_from", "date_to")
+
+# Filters that touch only fact_trip. The rewritten queries apply these inside the
+# grouped fact query; the others (borough) stay on the dimension join.
+FACT_FILTERS = (
+    "date_from",
+    "date_to",
+    "zone",
+    "payment_type",
+    "vendor",
+    "rate_code",
+    "taxi_type",
+)
 
 # 100 * SUM(tip) / SUM(total - tip). NULL when the denominator is 0 or NULL.
 TIP_PCT_SQL = """ROUND(
@@ -51,6 +66,69 @@ def build_where(filters: dict | None) -> tuple[str, dict]:
 
     where = "WHERE " + " AND ".join(clauses) if clauses else ""
     return where, parameters
+
+
+def split_where(filters: dict | None) -> tuple[str, str, dict]:
+    """Like build_where, but split into (fact_where, dimension_where, parameters)."""
+    _, parameters = build_where(filters)
+    fact = [
+        clause
+        for name, clause in FILTER_CLAUSES.items()
+        if name in parameters and name in FACT_FILTERS
+    ]
+    dimension = [
+        clause
+        for name, clause in FILTER_CLAUSES.items()
+        if name in parameters and name not in FACT_FILTERS
+    ]
+    fact_where = "WHERE " + " AND ".join(fact) if fact else ""
+    dimension_where = "WHERE " + " AND ".join(dimension) if dimension else ""
+    return fact_where, dimension_where, parameters
+
+
+class Source(NamedTuple):
+    """Where the grouped inner query reads from, and how it sums each measure.
+
+    The fact table counts and sums rows. A summary table already holds the counts
+    and sums per group, so the same measures are summed again from its columns.
+    Both use the alias f and the same key column names, so the filter clauses
+    work on either.
+    """
+
+    table: str
+    trips: str
+    fare_sum: str
+    fare_count: str
+    tip_sum: str
+    base_sum: str
+    total_sum: str
+
+
+FACT = Source(
+    "warehouse.fact_trip",
+    "COUNT(*)",
+    "SUM(f.fare_amount)",
+    "COUNT(f.fare_amount)",
+    "SUM(f.tip_amount)",
+    "SUM(f.total_amount - f.tip_amount)",
+    "SUM(f.total_amount)",
+)
+
+
+def view_source(view: str) -> Source:
+    return Source(
+        view,
+        "SUM(f.trips)",
+        "SUM(f.fare_sum)",
+        "SUM(f.fare_count)",
+        "SUM(f.tip_sum)",
+        "SUM(f.base_sum)",
+        "SUM(f.total_sum)",
+    )
+
+
+def use_rewrite() -> bool:
+    return query_version() in ("rewrite", "index")
 
 
 def check_date_range(filters: dict) -> None:

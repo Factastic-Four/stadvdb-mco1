@@ -22,7 +22,6 @@ import asyncio
 import csv
 import json
 import os
-import platform
 import statistics
 import subprocess
 import sys
@@ -34,16 +33,41 @@ import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
+from mco1 import hostinfo
 from mco1.api import reports
+from mco1.config import query_version
 from mco1.etl.fact import SYNTHETIC_LABEL
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT_DIR = ROOT / "notes" / "bench"
 
-CSV_COLUMNS = ["report", "level", "filters", "run", "milliseconds", "row_count"]
+CSV_COLUMNS = [
+    "report",
+    "level",
+    "filters",
+    "run",
+    "milliseconds",
+    "row_count",
+    "version",
+]
+
+INTERLEAVED_VERSIONS = ["original", "rewrite"]
+VERSION_CHOICES = ["original", "rewrite", "index", "mv"]
 
 # With no --filter, each level is timed with no filter and with this typical one.
 DEFAULT_FILTER_SETS = [{}, {"borough": "Manhattan", "payment_type": 1}]
+
+QUICK_RUNS = 3
+QUICK_FILTER_SETS = [
+    {},
+    reports.parse_filters(
+        {
+            "borough": "Manhattan",
+            "date_from": "2025-03-01",
+            "date_to": "2025-03-31",
+        }
+    ),
+]
 
 # Fixed list of Postgres settings to record. Names are not user input.
 POSTGRES_SETTINGS = [
@@ -76,19 +100,41 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--database-url", help="default: DATABASE_URL from the environment"
     )
     parser.add_argument(
+        "--quick",
+        action="store_true",
+        help=f"{QUICK_RUNS} timed runs and two filter sets: none, Manhattan + March",
+    )
+    parser.add_argument(
+        "--interleave",
+        action="store_true",
+        help="time the original and rewrite queries alternately, in one process",
+    )
+    parser.add_argument(
+        "--versions",
+        default=",".join(INTERLEAVED_VERSIONS),
+        help="with --interleave: versions to alternate, e.g. original,index",
+    )
+    parser.add_argument(
         "--filter",
         action="append",
         default=[],
         metavar="NAME=VALUE",
         help="use only this filter set, not the defaults; repeat for several filters",
     )
-    return parser.parse_args(argv)
+    arguments = parser.parse_args(argv)
+    if arguments.quick:
+        arguments.runs = QUICK_RUNS
+    arguments.version_list = arguments.versions.split(",")
+    unknown = set(arguments.version_list) - set(VERSION_CHOICES)
+    if unknown:
+        parser.error(f"unknown versions: {', '.join(sorted(unknown))}")
+    return arguments
 
 
-def filter_sets_from_args(filter_args: list[str]) -> list[dict]:
+def filter_sets_from_args(filter_args: list[str], quick: bool = False) -> list[dict]:
     """No --filter means the default sets. Otherwise one set, typed as the API does."""
     if not filter_args:
-        return DEFAULT_FILTER_SETS
+        return QUICK_FILTER_SETS if quick else DEFAULT_FILTER_SETS
     raw = {}
     for item in filter_args:
         name, _, value = item.partition("=")
@@ -129,6 +175,7 @@ async def bench_one(
                 "run": number,
                 "milliseconds": round(milliseconds, 3),
                 "row_count": row_count,
+                "version": query_version(),
             }
         )
     return results
@@ -161,31 +208,93 @@ async def bench_all(
     return results, skipped, failures
 
 
+async def bench_interleaved(
+    connection, runs: int, filter_sets: list[dict], versions: list[str]
+) -> tuple[dict[str, list[dict]], list[str], list[str]]:
+    """Time every query with the versions taking turns: original, rewrite, original...
+
+    One warm-up per version, then `runs` timed rounds. Any drift in the machine
+    hits both versions alike.
+    """
+    results: dict[str, list[dict]] = {version: [] for version in versions}
+    skipped, failures = [], []
+    previous = os.environ.get("MCO1_QUERY_VERSION")
+    try:
+        for report_id, report in reports.REPORTS.items():
+            if report["run"] is None:
+                skipped.append(report_id)
+                continue
+            for level in report["levels"]:
+                for filters in filter_sets:
+                    label = f"{report_id}/{level} [{format_filters(filters)}]"
+                    try:
+                        await bench_round(
+                            connection, report, report_id, level, filters,
+                            runs, versions, results,
+                        )  # fmt: skip
+                    except (psycopg.Error, ValueError) as error:
+                        failures.append(f"{label}: {type(error).__name__}")
+                        print(f"FAILED {label}: {error}", file=sys.stderr)
+                        continue
+                    medians = ", ".join(
+                        f"{version} {latest_median(results[version], runs):.0f}"
+                        for version in versions
+                    )
+                    print(f"{label}: median ms {medians}", flush=True)
+    finally:
+        if previous is None:
+            os.environ.pop("MCO1_QUERY_VERSION", None)
+        else:
+            os.environ["MCO1_QUERY_VERSION"] = previous
+    return results, skipped, failures
+
+
+def latest_median(rows: list[dict], runs: int) -> float:
+    return statistics.median(row["milliseconds"] for row in rows[-runs:])
+
+
+async def bench_round(
+    connection, report, report_id, level, filters, runs, versions, results
+) -> None:
+    for version in versions:
+        os.environ["MCO1_QUERY_VERSION"] = version
+        await report["run"](connection, level, filters)
+    timed: dict[str, list[dict]] = {version: [] for version in versions}
+    for number in range(1, runs + 1):
+        for version in versions:
+            os.environ["MCO1_QUERY_VERSION"] = version
+            milliseconds, row_count = await time_one(
+                report["run"], connection, level, filters
+            )
+            timed[version].append(
+                {
+                    "report": report_id,
+                    "level": level,
+                    "filters": format_filters(filters),
+                    "run": number,
+                    "milliseconds": round(milliseconds, 3),
+                    "row_count": row_count,
+                    "version": version,
+                }
+            )
+    for version in versions:
+        results[version].extend(timed[version])
+
+
 # ---------------------------------------------------------------- metadata
 
 
-def read_first_match(path: str, prefix: str) -> str | None:
-    try:
-        with open(path) as file:
-            for line in file:
-                if line.startswith(prefix):
-                    return line.split(":", 1)[1].strip()
-    except OSError:
-        return None
-    return None
-
-
 def machine_info() -> dict:
-    memory_kb = read_first_match("/proc/meminfo", "MemTotal")
+    host = hostinfo.host_info()
     return {
-        "platform": platform.platform(),
-        "cpu_model": read_first_match("/proc/cpuinfo", "model name")
-        or platform.processor(),
-        "cpu_count": os.cpu_count(),
-        "memory_gb": round(int(memory_kb.split()[0]) / 1024 / 1024, 1)
-        if memory_kb
-        else None,
-        "python": platform.python_version(),
+        "platform": host["os"]["name"],
+        "os": host["os"],
+        "cpu_model": host["cpu"]["model"],
+        "cpu_count": host["cpu"]["logical_cores"],
+        "ram_gib": host["ram_gib"],
+        "memory_gb": host["ram_gib"],
+        "disk": host["disk"],
+        "python": host["python"],
     }
 
 
@@ -242,6 +351,7 @@ async def collect_metadata(connection, args, started: datetime, extra: dict) -> 
         "machine": machine_info(),
         "postgres": await postgres_info(connection),
         "data": await data_info(connection),
+        "docker": hostinfo.docker_info(),
         "git": git_info(),
         **extra,
     }
@@ -275,14 +385,25 @@ async def refuse_synthetic_data(connection) -> None:
 
 async def run_bench(args: argparse.Namespace) -> tuple[Path, Path]:
     database_url = args.database_url or os.environ["DATABASE_URL"]
-    filter_sets = filter_sets_from_args(args.filter)
+    filter_sets = filter_sets_from_args(args.filter, args.quick)
     started = datetime.now()
     async with await psycopg.AsyncConnection.connect(
         database_url, autocommit=True, row_factory=dict_row
     ) as connection:
         await refuse_synthetic_data(connection)
-        rows, skipped, failures = await bench_all(connection, args.runs, filter_sets)
+        if args.interleave:
+            by_version, skipped, failures = await bench_interleaved(
+                connection, args.runs, filter_sets, args.version_list
+            )
+            rows = []
+        else:
+            rows, skipped, failures = await bench_all(
+                connection, args.runs, filter_sets
+            )
+            by_version = {}
         extra = {
+            "quick": args.quick,
+            "interleaved_versions": args.version_list if args.interleave else None,
             "filter_sets": [format_filters(f) for f in filter_sets],
             "skipped_reports": skipped,
             "failures": failures,
@@ -294,7 +415,11 @@ async def run_bench(args: argparse.Namespace) -> tuple[Path, Path]:
     stem = f"{args.label}-{started.strftime('%Y%m%d-%H%M%S')}"
     csv_path = args.out_dir / f"{stem}.csv"
     meta_path = args.out_dir / f"{stem}.json"
-    write_csv(csv_path, rows)
+    if by_version:
+        for version, version_rows in by_version.items():
+            write_csv(args.out_dir / f"{stem}-{version}.csv", version_rows)
+    else:
+        write_csv(csv_path, rows)
     write_metadata(meta_path, metadata)
     return csv_path, meta_path
 

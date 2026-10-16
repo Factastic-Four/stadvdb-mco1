@@ -10,12 +10,28 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 
+from mco1.setup import sql_statements
+
 ROOT = Path(__file__).resolve().parents[1]
 SQL_FILES = [
     ROOT / "schema" / "initial-schema.sql",
     ROOT / "schema" / "seed.sql",
     ROOT / "tests" / "fixtures" / "sample_trips.sql",
 ]
+
+
+OPTIMIZATIONS_BY_VERSION = {
+    "index": ["optimizations.sql"],
+    "mv": ["summary_tables.sql"],
+}
+
+
+def optimization_files() -> list[Path]:
+    """The indexes or summary tables the query version under test reads."""
+    version = os.getenv("MCO1_QUERY_VERSION", "original")
+    return [
+        ROOT / "schema" / name for name in OPTIMIZATIONS_BY_VERSION.get(version, [])
+    ]
 
 
 @pytest.fixture(scope="session")
@@ -42,6 +58,9 @@ def sample_database_url() -> Iterator[str]:
             with psycopg.connect(test_url, autocommit=True) as setup:
                 for path in SQL_FILES:
                     setup.execute(path.read_text())
+                for path in optimization_files():
+                    for statement in sql_statements(path.read_text()):
+                        setup.execute(statement)
             yield test_url
         finally:
             drop = sql.SQL("DROP DATABASE {} WITH (FORCE)")

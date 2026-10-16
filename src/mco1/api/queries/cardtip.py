@@ -3,7 +3,14 @@ from typing import LiteralString, cast
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
-from mco1.api.queries.common import build_where, check_level
+from mco1.api.queries.common import (
+    FACT,
+    Source,
+    build_where,
+    check_level,
+    split_where,
+)
+from mco1.api.queries.summary import build_for_run, build_static
 
 CARD_PAYMENT_NAME = "Credit card"
 NOT_RECORDED = "Not recorded"
@@ -70,6 +77,84 @@ async def cardtip(
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
 ) -> list[dict]:
-    query, parameters = build_cardtip(level, filters)
+    query, parameters = await build_for_run(
+        connection, "cardtip", level, filters, build_cardtip, build_cardtip_rewrite
+    )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
+
+
+REWRITE_QUERY = """
+    WITH card AS (
+        SELECT f.pickup_date_key,
+               f.pickup_location_key,
+               {trips} AS trips,
+               {tip_sum} AS tip_sum,
+               {base_sum} AS base_sum
+        FROM {table} AS f
+        {fact_where}
+        GROUP BY f.pickup_date_key, f.pickup_location_key
+    ),
+    card_trips AS (
+        SELECT COALESCE(l.borough, %(not_recorded)s) AS borough,
+               d.is_weekend,
+               SUM(c.trips) AS trips,
+               SUM(c.tip_sum) AS tip_sum,
+               SUM(c.base_sum) AS base_sum
+        FROM card AS c
+        JOIN warehouse.dim_location AS l ON l.location_key = c.pickup_location_key
+        JOIN warehouse.dim_date AS d ON d.date_key = c.pickup_date_key
+        {dimension_where}
+        GROUP BY COALESCE(l.borough, %(not_recorded)s), d.is_weekend
+    )
+    SELECT CASE GROUPING(borough, is_weekend)
+               WHEN 0 THEN 'borough_daytype'
+               WHEN 1 THEN 'borough_total'
+               WHEN 2 THEN 'daytype_total'
+               ELSE 'grand_total'
+           END AS row_type,
+           CASE WHEN GROUPING(borough) = 1 THEN 'All boroughs' ELSE borough END
+               AS borough,
+           CASE
+               WHEN GROUPING(is_weekend) = 1 THEN 'All days'
+               WHEN is_weekend THEN 'Weekend'
+               ELSE 'Weekday'
+           END AS day_type,
+           SUM(trips)::bigint AS trips,
+           SUM(tip_sum) AS tips,
+           ROUND(100 * SUM(tip_sum) / NULLIF(SUM(base_sum), 0), 2) AS tip_pct
+    FROM card_trips
+    GROUP BY CUBE (borough, is_weekend)
+    HAVING SUM(trips) > 0
+    ORDER BY GROUPING(borough), borough, GROUPING(is_weekend), is_weekend
+"""
+
+CARD_CLAUSE = """f.payment_type_key IN (
+            SELECT payment_type_key
+            FROM warehouse.dim_payment_type
+            WHERE payment_type_name = %(card_name)s
+        )"""
+
+
+def build_cardtip_rewrite(
+    level: str, filters: dict | None, source: Source = FACT
+) -> tuple[str, dict]:
+    check_level(level, LEVELS)
+    fact_where, dimension_where, parameters = split_where(filters)
+    fact_where = (
+        f"{fact_where} AND {CARD_CLAUSE}" if fact_where else f"WHERE {CARD_CLAUSE}"
+    )
+    parameters |= {"card_name": CARD_PAYMENT_NAME, "not_recorded": NOT_RECORDED}
+    query = REWRITE_QUERY.format(
+        fact_where=fact_where,
+        dimension_where=dimension_where,
+        table=source.table,
+        trips=source.trips,
+        tip_sum=source.tip_sum,
+        base_sum=source.base_sum,
+    )
+    return query, parameters
+
+
+def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
+    return build_static("cardtip", level, filters, build_cardtip, build_cardtip_rewrite)

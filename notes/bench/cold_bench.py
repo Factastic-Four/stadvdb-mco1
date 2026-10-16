@@ -56,12 +56,26 @@ def run_command(command: list[str]) -> bool:
     return result.returncode == 0
 
 
+CACHE_DROP_WARNED = False
+
+
 def drop_vm_cache() -> bool:
+    global CACHE_DROP_WARNED
     command = [
         "docker", "run", "--rm", "--privileged", "postgres:16",
         "sh", "-c", " ".join(DROP_CACHES),
     ]  # fmt: skip
-    return run_command(command)
+    dropped = run_command(command)
+    if not dropped and not CACHE_DROP_WARNED:
+        CACHE_DROP_WARNED = True
+        print(
+            "WARNING: could not drop the page cache. It needs a Docker daemon that "
+            "allows --privileged containers (Docker Desktop and Docker Engine do; "
+            "rootless Docker and some hosts do not). The runs are recorded with "
+            "vm_cache_dropped=False and are not truly cold.",
+            file=sys.stderr,
+        )
+    return dropped
 
 
 def wait_until_healthy() -> None:
