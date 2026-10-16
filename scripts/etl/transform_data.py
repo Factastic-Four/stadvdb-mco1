@@ -71,7 +71,7 @@ def clean_yellow(df):
     df['passenger_count'] = df['passenger_count'].fillna(1)
     df['RatecodeID'] = df['RatecodeID'].fillna(99)
     df['store_and_fwd_flag'] = df['store_and_fwd_flag'].fillna('N')
-    df['payment_type'] = df['payment_type'].fillna(0)
+    df['payment_type'] = df['payment_type'].fillna(5)
 
     # nullable Int64 -> string, avoids "1.0"/"99.0"
     df['RatecodeID'] = df['RatecodeID'].astype('Int64')

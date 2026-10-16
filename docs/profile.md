@@ -111,7 +111,7 @@ Applied in this order:
 |1|Keep only `tpep_pickup_datetime < tpep_dropoff_datetime`|Invalid date range.|
 |2|Keep only pickups in the year 2025|Out-of-scope outliers.|
 |3|Drop rows with duplicated (pickup, dropoff) pairs (all copies)|Refund or error-fixing rows that negate a previous row.|
-|4|Keep only `fare_amount > 0` and `extra > 0`|Non-positive fares and extra charges are invalid.|
+|4|Keep only `fare_amount > 0` and `extra >= 0`|Non-positive fares and extra charges are invalid.|
 |5|Final step, after imputation: keep only `passenger_count > 0`|Keep only rides with a customer recorded. Must run after imputation or an error is thrown.|
 
 ## 2.2 Imputed Nulls
@@ -166,7 +166,7 @@ Nulls are filled with `99` before mapping. Same mapping for both datasets.
 
 ### `payment_type`
 
-Nulls are filled before mapping: green uses `5` (Unknown), yellow uses `0` (Flex Fare trip). Same mapping for both datasets.
+Nulls are filled before mapping: both green and yellow taxis uses `5` (Unknown). Same mapping for both datasets.
 
 |Key|Value|
 |---|---|

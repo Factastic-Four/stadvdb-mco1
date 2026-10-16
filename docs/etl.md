@@ -28,12 +28,12 @@ The pipeline corrected some of the columns' data types:
 | :--- | :--- | :--- |
 | `VendorID` | `int32` | `string` |
 | `store_and_fwd_flag` | `object` | `string` |
-| `RatecodeID` | `float64` | `string` |
+| `RatecodeID` | `float64` | `Int64` -> `string` |
 | `passenger_count` | `float64` | `int32` |
-| `payment_type` | `float64` | `int32` -> `string` |
-| `trip_type` | `float64` | `string` |
+| `payment_type` | `float64` | `Int32` -> `string` |
+| `trip_type` | `float64` | `Int64` -> `string` |
 
-The reason why `VendorID`, `store_and_fwd_flag`, `RatecodeID` and `trip_type` columns are casted into `string` is because these columns' values will be imputated into their actual values, which are strings. The same reason goes for the `payment_type` column, but is casted first into `int32` for the mapping algorithm after this before being casted into `string`. `PULocationID` and `DOLocationID` are left alone as `int32` because these IDs will be used for the denormalization later on instead.
+The reason why `VendorID` and `store_and_fwd_flag` columns are casted into `string` is because these columns' values will be imputated into their actual values, which are strings. The same reason goes for the `RatecodeID`, `payment_type` and `trip_type` column, but is casted first into `Int32` to prevent decimal places to occur that would prevent it from being mapped properly. After that, they will be casted into `string`. `PULocationID` and `DOLocationID` are left alone as `int32` because these IDs will be used for the denormalization later on instead.
 
 **4. Mapping Values of Columns**
 
@@ -97,6 +97,7 @@ The pipeline also filter rows to contain only rides where there is a customer re
 - `passenger_count` -> replace null with 1; assume there is valid passenger / mode value
 - `RatecodeID` -> use dedicated value for field: 99
 - `store_and_fwd_flag` -> use dedicated value for field: N
+- `payment_type` -> use dedicated value for field: 5
 
 Some values already have a dedicated null field, for passenger_count we always assume that a passenger exists so we use to mode for passenger count to avoid being affected by outliers
 
@@ -108,12 +109,58 @@ Both columns are discrete fixed values determined by the Pickup or Dropoff locat
 
 **3. Type Casting**
 
+- `VendorID` -> string
+- `store_and_fwd_flag` -> string
+- `RatecodeID` -> Int64 -> string
+- `payment_type` -> Int64 -> string
 - `passenger_count` -> int64
-- `RatecodeID` -> int64
+
 Currently these values are stored as float64 datatypes despite being discrete identifier data. These keeps the display format of the data consistent with the other values.
 
-*4. Feature Engineering**
+**4. Mapping Values of Columns**
+
+`congestion_surcharge`
+
+f((`PULocationID`, `DOLocationID`)) -> `congestion_surcharge`
+
+`airport_fee`
+
+f(`PULocationID`) -> `airport_fee`
+
+
+`VendorID`
+| Key | Value |
+| :--- | :--- |
+| `1` | Creative Mobile Technologies, LLC |
+| `2` | Curb Mobility, LLC |
+| `6` | Myle Technologies Inc |
+| `7` | Helix |
+
+`RatecodeID`
+| Key | Value |
+| :--- | :--- |
+| `1` | Standard rate |
+| `2` | JFK |
+| `3` | Newark |
+| `4` | Nassau or Westchester |
+| `5` | Negotiated fare |
+| `6` | Group ride |
+| `99` | Null/unknown |
+
+`payment_type`
+| Key | Value |
+| :--- | :--- |
+| `0` | Flex Fare trip |
+| `1` | Credit card |
+| `2` | Cash |
+| `3` | No charge |
+| `4` | Dispute |
+| `5` | Unknown |
+| `6` | Voided trip |
+
+**5. Feature Engineering**
+
 `new_total_amount` was computed from the columns `fare_amount`, `extra`, `mta_tax`, `tip_amount`, `tolls_amount`, `improvement_surcharge`, `congestion_surcharge`, `airport_fee` and `cbd_congestion_fee` to serve as the baseline total fee of the transaction.
 
 ## Loading the Dataset
-The transformation pipeline is ran for each parquet of a color of a taxi. After all parquest of a color of a taxi ran through the transformation, they are all concatenated into one CSV file, which is then denormalized with the Taxi Zone Lookup CSV file. Each column of the lookup table are renamed for both pickup and dropoff locations in order to inner join them into their respective taxi color. Rows are dropped if there are pickup or dropoff zones that are not found in the lookup table. Finally, this is then loaded to the data warehouse for querying.
+The transformation pipeline is ran for each parquet of a color of a taxi. After all parquets of a color of a taxi ran through the transformation, they are all concatenated into one CSV file, which is then denormalized with the Taxi Zone Lookup CSV file. Each column of the lookup table are renamed for both pickup and dropoff locations in order to inner join them into their respective taxi color. Rows are dropped if there are pickup or dropoff zones that are not found in the lookup table. Finally, this is then loaded to the data warehouse for querying.
