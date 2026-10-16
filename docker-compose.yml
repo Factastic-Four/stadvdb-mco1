@@ -2,6 +2,7 @@ services:
   db:
     image: postgres:16
     container_name: mco1-db
+    shm_size: 1gb
     # Bulk-load settings: fewer checkpoints and more memory for the 20 million row load.
     command: >
       postgres
