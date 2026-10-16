@@ -211,6 +211,25 @@ It writes two files to `notes/bench/` (change with `--out-dir`), named `<label>-
 
 Run the baseline on the full data **before** any optimization, and keep the CSV and JSON of every run: the report's timing tables are built from them. Close other heavy programs while it runs, and compare runs only when the JSON shows the same machine, Postgres settings and data size.
 
+### work_mem experiment (separate from the benchmark)
+
+**The official benchmark settings stay at the Postgres default `work_mem = 4MB`.** Every table in `notes/bench/` and the final report is measured at 4MB. The work_mem test is a separate experiment and its numbers are never mixed into those tables.
+
+`notes/bench/opt2_workmem.py` asks one question: does a larger `work_mem` stop the sort and hash steps of the `rate_share` and `cardtip` reports from spilling to disk? It changes the setting with `SET work_mem` on its own connection only, so the server, the data, the schema and the queries are not touched and nothing needs a restart. It is read-only. It also runs `EXPLAIN (ANALYZE, BUFFERS)` of the rollup/day query with and without `enable_seqscan`, to show why the planner ignores `ix_fact_trip_rollup`.
+
+```bash
+tmux new -s opt2 'uv run python notes/bench/opt2_workmem.py all 2>&1 | tee notes/bench/opt2_workmem.log'
+```
+
+| Output | Content |
+| :-- | :-- |
+| `notes/bench/opt2_workmem.csv` | `query, version, work_mem, run, milliseconds, row_count` for `original` and `rewrite` at 4MB, 64MB and 256MB (1 warm-up, 3 timed runs, versions taking turns) |
+| `notes/bench/plans/opt2_workmem_rate_share_*.txt` | `EXPLAIN (ANALYZE, BUFFERS)` of rate_share/month (rewrite) at 4MB and 64MB: Batches, Disk Usage and temp blocks read and written |
+| `notes/bench/plans/opt2_rollup_index_*.txt` | The rollup/day plan, normal and with `enable_seqscan = off` |
+| `notes/bench/proofs/opt2_workmem_rate_share.txt` | The EXCEPT ALL proof for rate_share at `work_mem = 64MB` |
+
+Run it only on a machine whose Docker memory can hold the largest setting: each sort or hash step of each parallel process can take `work_mem`, so 256MB can use well over 1 GB for one query. A 2 GB Docker Desktop VM can kill Postgres, so use the Linux PC (14.65 GiB). Use the same machine as the baseline, and stop the Vite server, the API and other containers first.
+
 ## 6. Frontend Environment
 
 - Managed by **Bun**. `web/bun.lock` is committed.
