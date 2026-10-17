@@ -64,6 +64,7 @@ async def rateshare(
     connection: AsyncConnection[DictRow],
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
+    version: str | None = None,
 ) -> list[dict]:
     query, parameters = await build_for_run(
         connection,
@@ -72,6 +73,7 @@ async def rateshare(
         filters,
         build_rateshare,
         build_rateshare_rewrite,
+        version=version,
     )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
@@ -186,7 +188,9 @@ def build_rateshare_rewrite(
     return query, parameters
 
 
-def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
+def build_for_version(
+    level: str, filters: dict | None, version: str | None = None
+) -> tuple[str, dict]:
     return build_static(
-        "rate_share", level, filters, build_rateshare, build_rateshare_rewrite
+        "rate_share", level, filters, build_rateshare, build_rateshare_rewrite, version
     )

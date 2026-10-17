@@ -10,6 +10,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 
+from mco1.config import query_version
 from mco1.setup import sql_statements
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +29,9 @@ OPTIMIZATIONS_BY_VERSION = {
 
 def optimization_files() -> list[Path]:
     """The indexes or summary tables the query version under test reads."""
-    version = os.getenv("MCO1_QUERY_VERSION", "original")
     return [
-        ROOT / "schema" / name for name in OPTIMIZATIONS_BY_VERSION.get(version, [])
+        ROOT / "schema" / name
+        for name in OPTIMIZATIONS_BY_VERSION.get(query_version(), [])
     ]
 
 

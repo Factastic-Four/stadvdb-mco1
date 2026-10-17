@@ -69,9 +69,16 @@ async def pivot(
     connection: AsyncConnection[DictRow],
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
+    version: str | None = None,
 ) -> list[dict]:
     query, parameters = await build_for_run(
-        connection, "pivot", level, filters, build_pivot, build_pivot_rewrite
+        connection,
+        "pivot",
+        level,
+        filters,
+        build_pivot,
+        build_pivot_rewrite,
+        version=version,
     )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
@@ -112,5 +119,9 @@ def build_pivot_rewrite(
     return query, parameters
 
 
-def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
-    return build_static("pivot", level, filters, build_pivot, build_pivot_rewrite)
+def build_for_version(
+    level: str, filters: dict | None, version: str | None = None
+) -> tuple[str, dict]:
+    return build_static(
+        "pivot", level, filters, build_pivot, build_pivot_rewrite, version
+    )

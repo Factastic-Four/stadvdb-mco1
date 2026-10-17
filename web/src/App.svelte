@@ -20,6 +20,8 @@
   import { spotlight } from '$lib/motion/anime'
   import QueryStatus from '$lib/components/QueryStatus.svelte'
   import { timing, timingKey } from '$lib/state/timing.svelte'
+  import { queryVersion } from '$lib/state/version.svelte'
+  import VersionSelect from '$lib/components/VersionSelect.svelte'
   import ResultsSkeleton from '$lib/components/ResultsSkeleton.svelte'
   import type { ReportResponse } from '$lib/api/schemas'
   import ChartLegend from '$lib/components/ChartLegend.svelte'
@@ -55,7 +57,7 @@
   const parameters = $derived.by((): QueryParameters => {
     if (!current) return {}
     const allowed = Object.entries(view.filters).filter(([name]) => current.filters.includes(name))
-    return { level, ...Object.fromEntries(allowed) }
+    return { level, ...Object.fromEntries(allowed), version: queryVersion.selected }
   })
 
   const results = createQuery(() => ({
@@ -151,6 +153,8 @@
           serverMilliseconds={results.data ? results.data.query_ms : null}
           rows={results.data ? results.data.rows.length : null}
           {cached}
+          version={results.data ? results.data.version : null}
+          requestedVersion={results.data ? results.data.requested_version : null}
         />
         {#if results.data && results.data.rows.length > 0}
           <ExportMenu
@@ -179,6 +183,7 @@
     <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border/50 px-4 py-2">
       <FilterPanel allowed={current.filters} />
       <LevelToggle {presentation} levels={current.levels} {level} />
+      <VersionSelect current={results.data ? results.data.requested_version : null} />
     </div>
 
     <section aria-label="Results" class="relative flex min-h-0 flex-1 flex-col">
@@ -306,6 +311,9 @@
       reportId={current.id}
       title={presentation.title}
       {parameters}
+      serverMilliseconds={results.data ? results.data.query_ms : null}
+      resultVersion={results.data ? results.data.version : null}
+      requestedVersion={results.data ? results.data.requested_version : null}
     />
   {/if}
 </AppShell>

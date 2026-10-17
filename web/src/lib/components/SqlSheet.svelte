@@ -8,19 +8,35 @@
   import { reportSqlQuery } from '$lib/api/queries'
   import type { QueryParameters } from '$lib/api/client'
   import { FILTER_LABELS } from '$lib/reports/catalog'
+  import { VERSION_DESCRIPTIONS, fallbackNote, fellBack, isQueryVersion } from '$lib/reports/versions'
   import { tokenizeSql } from '$lib/reports/sql-highlight'
   import ErrorState from './ErrorState.svelte'
   import LoadingState from './LoadingState.svelte'
+  import VersionSelect from './VersionSelect.svelte'
 
   let {
     open = $bindable(false),
     reportId,
     title,
     parameters,
-  }: { open: boolean; reportId: string; title: string; parameters: QueryParameters } = $props()
+    serverMilliseconds,
+    resultVersion,
+    requestedVersion,
+  }: {
+    open: boolean
+    reportId: string
+    title: string
+    parameters: QueryParameters
+    serverMilliseconds: number | null
+    resultVersion: string | null
+    requestedVersion: string | null
+  } = $props()
 
   const sql = createQuery(() => reportSqlQuery(reportId, parameters, open))
   const tokens = $derived(sql.data ? tokenizeSql(sql.data.sql) : [])
+  const fallback = $derived(
+    resultVersion !== null && requestedVersion !== null && fellBack(requestedVersion, resultVersion),
+  )
   const bound = $derived(Object.entries(sql.data?.parameters ?? {}))
 
   const queryClient = useQueryClient()
@@ -48,12 +64,32 @@
       <span class="eyebrow">Query transparency</span>
       <Sheet.Title class="display text-2xl">{title}</Sheet.Title>
       <Sheet.Description class="text-subtle">
-        The exact SQL the API runs for the current level and filters. Values are sent
-        separately as bound parameters, never pasted into the SQL.
+        The exact SQL the API runs for the current level, filters and query version. Values are
+        sent separately as bound parameters, never pasted into the SQL.
       </Sheet.Description>
     </Sheet.Header>
 
     <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <section class="flex flex-col gap-3">
+        <VersionSelect current={requestedVersion} />
+        {#if resultVersion}
+          <p class="numeric text-xs text-subtle">
+            ran <span class="text-text">{resultVersion}</span>
+            {#if serverMilliseconds !== null}
+              in <span class="text-text">{serverMilliseconds.toLocaleString('en-US')} ms</span> on the server
+            {/if}
+            {#if isQueryVersion(resultVersion)}
+              <span class="text-faint"> · {VERSION_DESCRIPTIONS[resultVersion]}</span>
+            {/if}
+          </p>
+        {/if}
+        {#if fallback && resultVersion && requestedVersion}
+          <p class="rounded-sm border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning" role="note">
+            {fallbackNote(requestedVersion, resultVersion)}
+          </p>
+        {/if}
+      </section>
+
       {#if sql.isPending}
         <LoadingState rows={8} />
       {:else if sql.isError}

@@ -31,7 +31,9 @@ LEVELS = {
 DEFAULT_LEVEL = "borough"
 
 
-def build_template(level: str, filters: dict | None) -> tuple[str, dict]:
+def build_template(
+    level: str, filters: dict | None, version: str | None = None
+) -> tuple[str, dict]:
     check_level(level, LEVELS)
     where, parameters = build_where(filters)
     spec = LEVELS[level]
@@ -54,6 +56,7 @@ async def template(
     connection: AsyncConnection,
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
+    version: str | None = None,
 ) -> list[dict]:
     query, parameters = build_template(level, filters)
     cursor = await connection.execute(query, parameters)

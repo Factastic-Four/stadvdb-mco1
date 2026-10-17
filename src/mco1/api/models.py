@@ -40,10 +40,14 @@ class ReportResponse(BaseModel):
     rows: list[list[Any]]
     totals: dict[str, Any]
     query_ms: float
+    version: str
+    requested_version: str
 
 
 class SqlResponse(BaseModel):
     report: str
     level: str
+    version: str
+    requested_version: str
     sql: str
     parameters: dict[str, Any]

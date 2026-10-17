@@ -6,10 +6,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 QUERY_VERSIONS = ("original", "rewrite", "index", "mv")
+DEFAULT_QUERY_VERSION = "mv"
+DEFAULT_STATEMENT_TIMEOUT_MILLISECONDS = 120_000
 
 
 def query_version() -> str:
-    version = os.getenv("MCO1_QUERY_VERSION", "original")
+    version = os.getenv("MCO1_QUERY_VERSION", DEFAULT_QUERY_VERSION)
     if version not in QUERY_VERSIONS:
         choices = ", ".join(QUERY_VERSIONS)
         raise ValueError(f"MCO1_QUERY_VERSION must be one of: {choices}")
@@ -24,9 +26,11 @@ class Settings:
     database_pool_max_size: int = 5
     database_pool_timeout_seconds: float = 3.0
     database_connect_timeout_seconds: int = 3
-    database_statement_timeout_milliseconds: int = 10_000
+    database_statement_timeout_milliseconds: int = (
+        DEFAULT_STATEMENT_TIMEOUT_MILLISECONDS
+    )
     mock_mode: bool = False
-    query_version: str = "original"
+    query_version: str = DEFAULT_QUERY_VERSION
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -44,7 +48,10 @@ class Settings:
                 os.getenv("DATABASE_CONNECT_TIMEOUT_SECONDS", "3")
             ),
             database_statement_timeout_milliseconds=int(
-                os.getenv("DATABASE_STATEMENT_TIMEOUT_MILLISECONDS", "10000")
+                os.getenv(
+                    "DATABASE_STATEMENT_TIMEOUT_MILLISECONDS",
+                    str(DEFAULT_STATEMENT_TIMEOUT_MILLISECONDS),
+                )
             ),
             mock_mode=os.getenv("MCO1_MOCK", "0") == "1",
             query_version=query_version(),

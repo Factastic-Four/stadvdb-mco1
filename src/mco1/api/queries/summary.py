@@ -76,6 +76,25 @@ async def available_views(connection: AsyncConnection[DictRow]) -> set[str]:
     return {row["name"] for row in await cursor.fetchall()}
 
 
+async def resolve_version(
+    connection: AsyncConnection[DictRow],
+    report: str,
+    level: str,
+    filters: dict | None,
+    version: str | None = None,
+) -> str:
+    """The version that really runs: mv becomes original when no table covers it."""
+    requested = version or query_version()
+    if (report, level) not in NEEDS:
+        return "original"
+    if requested != "mv":
+        return requested
+    view = choose_static(report, level, filters)
+    if view is None or view not in await available_views(connection):
+        return "original"
+    return requested
+
+
 async def build_for_run(
     connection: AsyncConnection[DictRow],
     report: str,
@@ -83,17 +102,10 @@ async def build_for_run(
     filters: dict | None,
     original: Builder,
     rewrite: Builder,
+    version: str | None = None,
 ) -> tuple[str, dict]:
-    """The SQL to run for the active version. mv falls back to the original."""
-    version = query_version()
-    if version == "original":
-        return original(level, filters)
-    if version in ("rewrite", "index"):
-        return rewrite(level, filters)
-    view = choose_static(report, level, filters)
-    if view is None or view not in await available_views(connection):
-        return original(level, filters)
-    return rewrite(level, filters, source=view_source(view))
+    resolved = await resolve_version(connection, report, level, filters, version)
+    return build_static(report, level, filters, original, rewrite, resolved)
 
 
 def build_static(
@@ -102,9 +114,9 @@ def build_static(
     filters: dict | None,
     original: Builder,
     rewrite: Builder,
+    version: str | None = None,
 ) -> tuple[str, dict]:
-    """The SQL for the active version without a connection (the SQL panel)."""
-    version = query_version()
+    version = version or query_version()
     if version == "original":
         return original(level, filters)
     if version in ("rewrite", "index"):
@@ -115,4 +127,11 @@ def build_static(
     return rewrite(level, filters, source=view_source(view))
 
 
-__all__ = ["Source", "build_for_run", "build_static", "choose_static", "VIEWS"]
+__all__ = [
+    "Source",
+    "build_for_run",
+    "build_static",
+    "choose_static",
+    "resolve_version",
+    "VIEWS",
+]

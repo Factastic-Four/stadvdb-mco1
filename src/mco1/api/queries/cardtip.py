@@ -76,9 +76,16 @@ async def cardtip(
     connection: AsyncConnection[DictRow],
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
+    version: str | None = None,
 ) -> list[dict]:
     query, parameters = await build_for_run(
-        connection, "cardtip", level, filters, build_cardtip, build_cardtip_rewrite
+        connection,
+        "cardtip",
+        level,
+        filters,
+        build_cardtip,
+        build_cardtip_rewrite,
+        version=version,
     )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
@@ -170,5 +177,9 @@ def build_cardtip_rewrite(
     return query, parameters
 
 
-def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
-    return build_static("cardtip", level, filters, build_cardtip, build_cardtip_rewrite)
+def build_for_version(
+    level: str, filters: dict | None, version: str | None = None
+) -> tuple[str, dict]:
+    return build_static(
+        "cardtip", level, filters, build_cardtip, build_cardtip_rewrite, version
+    )

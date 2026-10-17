@@ -8,6 +8,7 @@ from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout
 
 from mco1.api import reports
 from mco1.api.models import ErrorResponse, ReportInfo, ReportResponse, SqlResponse
+from mco1.api.queries.summary import resolve_version
 from mco1.db import get_database_pool
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,10 @@ class ReportRequest:
         vendor: str | None = None,
         rate_code: str | None = None,
         taxi_type: str | None = None,
+        version: Annotated[
+            str | None,
+            Query(description="original, rewrite, index or mv (default: the server's)"),
+        ] = None,
     ) -> None:
         # Filter values arrive as text so that a bad value is a clear 400, not a 422.
         if report_id not in reports.REPORTS:
@@ -67,6 +72,7 @@ class ReportRequest:
         }
         try:
             self.filters = reports.parse_filters(raw)
+            self.version = reports.parse_version(version)
             reports.validate(report_id, self.level, self.filters)
         except ValueError as error:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
@@ -81,7 +87,9 @@ async def get_report(
     report = report_request.report
     level = report_request.level
     settings = request.app.state.settings
+    requested = report_request.version or settings.query_version
     query_ms = 0.0
+    used = requested
     if settings.mock_mode:
         rows = reports.mock_rows(report_request.report_id, level)
     elif report["run"] is None:
@@ -90,15 +98,17 @@ async def get_report(
             f"Report '{report_request.report_id}' is not implemented yet.",
         )
     else:
-        rows, query_ms = await _run_query(
-            report["run"], pool, settings, level, report_request.filters
-        )
-    return reports.shape_response(report_request.report_id, level, rows, query_ms)
+        rows, query_ms, used = await _run_query(report_request, pool, settings)
+    return reports.shape_response(
+        report_request.report_id, level, rows, query_ms, used, requested
+    )
 
 
 @router.get("/{report_id}/sql", response_model=SqlResponse, responses=ERRORS)
 async def get_report_sql(
+    request: Request,
     report_request: Annotated[ReportRequest, Depends()],
+    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
 ) -> dict:
     """The SQL and bound parameters the report runs for these parameters."""
     build = report_request.report.get("build")
@@ -107,26 +117,59 @@ async def get_report_sql(
             status.HTTP_501_NOT_IMPLEMENTED,
             f"Report '{report_request.report_id}' has no SQL to show.",
         )
+    settings = request.app.state.settings
+    requested = report_request.version or settings.query_version
+    used = await _version_for_sql(report_request, pool, settings, requested)
     try:
-        sql, parameters = build(report_request.level, report_request.filters)
+        sql, parameters = build(report_request.level, report_request.filters, used)
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     return {
         "report": report_request.report_id,
         "level": report_request.level,
+        "version": used,
+        "requested_version": requested,
         "sql": reports.tidy_sql(sql),
         "parameters": reports.json_parameters(parameters),
     }
 
 
-async def _run_query(run, pool, settings, level, filters) -> tuple[list[dict], float]:
+async def _version_for_sql(report_request, pool, settings, requested: str) -> str:
+    if settings.mock_mode:
+        return requested
     try:
         async with pool.connection(
             timeout=settings.database_pool_timeout_seconds
         ) as conn:
+            return await resolve_version(
+                conn,
+                report_request.report_id,
+                report_request.level,
+                report_request.filters,
+                requested,
+            )
+    except (psycopg.Error, PoolClosed, PoolTimeout):
+        return requested
+
+
+async def _run_query(report_request, pool, settings) -> tuple[list[dict], float, str]:
+    requested = report_request.version or settings.query_version
+    try:
+        async with pool.connection(
+            timeout=settings.database_pool_timeout_seconds
+        ) as conn:
+            used = await resolve_version(
+                conn,
+                report_request.report_id,
+                report_request.level,
+                report_request.filters,
+                requested,
+            )
             started = time.perf_counter()
-            rows = await run(conn, level, filters)
-            return rows, round((time.perf_counter() - started) * 1000, 1)
+            rows = await report_request.report["run"](
+                conn, report_request.level, report_request.filters, used
+            )
+            return rows, round((time.perf_counter() - started) * 1000, 1), used
     except ValueError as error:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
     except psycopg.errors.QueryCanceled as error:

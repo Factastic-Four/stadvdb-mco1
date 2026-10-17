@@ -1,7 +1,9 @@
 <script lang="ts">
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
+  import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert'
   import ZapIcon from '@lucide/svelte/icons/zap'
   import { glow } from '$lib/motion/anime'
+  import { fallbackNote, fellBack } from '$lib/reports/versions'
 
   let {
     fetching,
@@ -9,12 +11,16 @@
     serverMilliseconds,
     rows,
     cached,
+    version,
+    requestedVersion,
   }: {
     fetching: boolean
     milliseconds: number | null
     serverMilliseconds: number | null
     rows: number | null
     cached: boolean
+    version: string | null
+    requestedVersion: string | null
   } = $props()
 
   let elapsed = $state(0)
@@ -30,6 +36,7 @@
   })
 
   const seconds = (value: number) => (value > 0 && value < 50 ? '<0.1 s' : `${(value / 1000).toFixed(1)} s`)
+  const fallback = $derived(version !== null && requestedVersion !== null && fellBack(requestedVersion, version))
   const rowText = $derived(rows === null ? '' : ` · ${rows.toLocaleString('en-US')} rows`)
 </script>
 
@@ -49,6 +56,12 @@
       <span class="text-faint" aria-hidden="true">·</span>
     {/if}
     <span>total <span class="text-text">{seconds(milliseconds)}</span></span>
+    {#if version}
+      <span class="text-faint" aria-hidden="true">·</span>
+      <span class="badge-tone" style:--tone={fallback ? 'var(--gold)' : 'var(--foam)'} title={fallback && requestedVersion ? fallbackNote(requestedVersion, version) : undefined}>
+        {#if fallback}<TriangleAlertIcon class="size-3" aria-hidden="true" />{requestedVersion} → {version}{:else}{version}{/if}
+      </span>
+    {/if}
     <span class="hidden sm:inline">{cached ? ' · cached' : ''}{rowText}</span>
   {/if}
 </span>

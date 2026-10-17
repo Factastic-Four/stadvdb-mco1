@@ -32,6 +32,7 @@ Every parameter is optional and is sent as a query-string value. `GET /api/repor
 | `payment_type` | integer | `payment_type_key` | all | all |
 | `vendor` | integer | `vendor_key` | all | all |
 | `rate_code` | integer | `rate_code_key` | all | depends on the report |
+| `version` | `original`, `rewrite`, `index` or `mv` | Which query version runs. It only affects this request: the server default (`MCO1_QUERY_VERSION`, `mv` unless set otherwise) is not changed, so concurrent requests do not affect each other. `mv` falls back to `original` when no summary table covers the request or a table is missing. An empty value is the same as leaving it out | the server default | all |
 | `taxi_type` | integer or `all` | `taxi_type_key` (1 Yellow, 2 Green, -1 Not recorded). `all` is the same as leaving it out: no taxi type clause is added | `all` | all |
 
 Filter values come from `/api/filters/*` (boroughs, zones, vendors, payment types, rate codes, taxi types). `GET /api/filters/taxi-types` returns `[{id, label}]` from `dim_taxi_type`; the web app adds the `all` choice itself. `taxi_type` is a bound parameter (`f.taxi_type_key = %(taxi_type)s`), never concatenated into the SQL.
@@ -42,13 +43,13 @@ Filter values come from `/api/filters/*` (boroughs, zones, vendors, payment type
 | :-- | :-- |
 | `GET /api/reports` | A list of `{id, title, operation, levels, default_level, filters, available}`. `filters` are the parameters that report accepts. `available` is false for a report that is not implemented yet (real mode only) |
 | `GET /api/reports/{id}` | The response shape in section 5 for one report. Per-report columns are in section 6 |
-| `GET /api/reports/{id}/sql` | `{report, level, sql, parameters}`: the SQL the report runs for the same parameters, with `%(name)s` placeholders, and the values bound to them. It takes the same parameters and gives the same 400 and 404 errors as the report, and never touches the database. The web app shows it in its SQL panel |
+| `GET /api/reports/{id}/sql` | `{report, level, version, requested_version, sql, parameters}`: the SQL the report runs for the same parameters (and the same `version`; the database is only asked which summary tables exist), with `%(name)s` placeholders, and the values bound to them. It takes the same parameters and gives the same 400 and 404 errors as the report, and never reads trip data. The web app shows it in its SQL panel |
 
 Errors always have the body `{"detail": "<plain message>"}`. No stack traces.
 
 | Status | When |
 | :-- | :-- |
-| 400 | Unknown `level`, a filter the report does not accept, a date that is not `YYYY-MM-DD`, a non-numeric key, or `date_from` after `date_to` |
+| 400 | Unknown `level`, an unknown `version` (`Unknown version 'x'. Choose one of: original, rewrite, index, mv`), a filter the report does not accept, a date that is not `YYYY-MM-DD`, a non-numeric key, or `date_from` after `date_to` |
 | 404 | Unknown report id |
 | 501 | The report is registered but has no query yet (`run` is `None`), or, for `/sql`, no `build` function |
 | 503 | The database is unavailable |
@@ -79,11 +80,13 @@ Drilling down means moving to the next finer level and adding the clicked value 
   "columns": ["label", "trips"],
   "rows": [["Manhattan", 1200]],
   "totals": {"trips": 1200},
-  "query_ms": 412.7
+  "query_ms": 412.7,
+  "version": "mv",
+  "requested_version": "mv"
 }
 ```
 
-`next_level` is `null` at the finest level. `rows` follow the order of `columns`. `totals` is described per report. `query_ms` is the server-side time to run the SQL and fetch the rows, in milliseconds with one decimal (it does not include waiting for a pooled connection or building the response). It is `0` in mock mode.
+`next_level` is `null` at the finest level. `rows` follow the order of `columns`. `totals` is described per report. `query_ms` is the server-side time to run the SQL and fetch the rows, in milliseconds with one decimal (it does not include waiting for a pooled connection or building the response). It is `0` in mock mode. `version` is the query version that really ran and `requested_version` is the one asked for (the request's `version`, or the server default). They differ when `mv` fell back to `original`, and a report with no faster variants always runs `original`. In mock mode both are the requested version.
 
 ## 6. Reports
 

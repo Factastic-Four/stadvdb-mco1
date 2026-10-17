@@ -122,6 +122,8 @@ async def test_given_mock_mode_when_requesting_any_level_then_shape_is_the_contr
             "rows",
             "totals",
             "query_ms",
+            "version",
+            "requested_version",
         }
         assert body["report"] == "example"
         assert body["level"] == level
@@ -416,7 +418,7 @@ class CancellingPool:
 async def test_given_query_hits_statement_timeout_when_requesting_then_504() -> None:
     settings = replace(
         make_settings(UNREACHABLE_URL, mock_mode=False),
-        database_statement_timeout_milliseconds=10_000,
+        database_statement_timeout_milliseconds=2_000,
     )
     app = create_app(settings=settings, pool_factory=lambda _settings: CancellingPool())
     async with app.router.lifespan_context(app):
@@ -427,4 +429,4 @@ async def test_given_query_hits_statement_timeout_when_requesting_then_504() -> 
             response = await client.get("/api/reports/example")
 
     assert response.status_code == 504
-    assert response.json() == {"detail": "The query took longer than 10 seconds."}
+    assert response.json() == {"detail": "The query took longer than 2 seconds."}

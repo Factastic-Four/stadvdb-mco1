@@ -20,6 +20,8 @@ export const reportResponseSchema = z.object({
   rows: z.array(z.array(cellSchema)),
   totals: z.record(z.string(), cellSchema),
   query_ms: z.number(),
+  version: z.string(),
+  requested_version: z.string(),
 })
 
 export const filterOptionSchema = z.object({
@@ -36,6 +38,8 @@ export const zoneOptionSchema = z.object({
 export const sqlResponseSchema = z.object({
   report: z.string(),
   level: z.string(),
+  version: z.string(),
+  requested_version: z.string(),
   sql: z.string(),
   parameters: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
 })

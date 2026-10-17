@@ -62,6 +62,7 @@ async def drilldown(
     connection: AsyncConnection[DictRow],
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
+    version: str | None = None,
 ) -> list[dict]:
     query, parameters = await build_for_run(
         connection,
@@ -70,6 +71,7 @@ async def drilldown(
         filters,
         build_drilldown,
         build_drilldown_rewrite,
+        version=version,
     )
     cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()
@@ -131,7 +133,9 @@ def build_drilldown_rewrite(
     return query, parameters
 
 
-def build_for_version(level: str, filters: dict | None) -> tuple[str, dict]:
+def build_for_version(
+    level: str, filters: dict | None, version: str | None = None
+) -> tuple[str, dict]:
     return build_static(
-        "drilldown", level, filters, build_drilldown, build_drilldown_rewrite
+        "drilldown", level, filters, build_drilldown, build_drilldown_rewrite, version
     )

@@ -5,6 +5,7 @@ from decimal import Decimal
 from mco1.api import mock_data
 from mco1.api.queries import cardtip, drilldown, pivot, rateshare, rollup
 from mco1.api.queries.common import build_where, check_level
+from mco1.config import QUERY_VERSIONS
 
 SHARED_FILTERS = (
     "date_from",
@@ -132,6 +133,15 @@ def parse_filters(raw: dict[str, str | None]) -> dict:
     return filters
 
 
+def parse_version(text: str | None) -> str | None:
+    if text is None or text == "":
+        return None
+    if text not in QUERY_VERSIONS:
+        choices = ", ".join(QUERY_VERSIONS)
+        raise ValueError(f"Unknown version '{text}'. Choose one of: {choices}")
+    return text
+
+
 def _parse_one(name: str, text: str):
     if name in DATE_FILTERS:
         try:
@@ -174,7 +184,12 @@ def json_parameters(parameters: dict) -> dict:
 
 
 def shape_response(
-    report_id: str, level: str, rows: list[dict], query_ms: float = 0.0
+    report_id: str,
+    level: str,
+    rows: list[dict],
+    query_ms: float,
+    version: str,
+    requested_version: str,
 ) -> dict:
     report = REPORTS[report_id]
     columns = report["columns"](level)
@@ -187,6 +202,8 @@ def shape_response(
         "rows": [[_json_value(row[name]) for name in columns] for row in rows],
         "totals": totals,
         "query_ms": query_ms,
+        "version": version,
+        "requested_version": requested_version,
     }
 
 

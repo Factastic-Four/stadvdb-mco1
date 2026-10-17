@@ -1,8 +1,6 @@
 from datetime import date
 from typing import NamedTuple
 
-from mco1.config import query_version
-
 # Every report joins fact_trip as "f" and dim_location (pickup) as "l".
 # Each filter is a fixed SQL fragment. The value is always a bound parameter.
 FILTER_CLAUSES = {
@@ -125,10 +123,6 @@ def view_source(view: str) -> Source:
         "SUM(f.base_sum)",
         "SUM(f.total_sum)",
     )
-
-
-def use_rewrite() -> bool:
-    return query_version() in ("rewrite", "index")
 
 
 def check_date_range(filters: dict) -> None:
