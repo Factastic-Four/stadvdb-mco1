@@ -118,7 +118,7 @@ def test_given_soft_violations_when_loading_then_it_warns_and_still_loads(
     output = capsys.readouterr().out
 
     for rule in ["fare_amount < 0", "dropoff before pickup", "zero duration"]:
-        assert f"WARN  {rule}" in output
+        assert f"! {rule}" in output
     assert fact_count(etl_database) == TINY_ROWS
 
 
@@ -258,7 +258,7 @@ def test_given_hard_violation_when_loading_then_rejected_and_nothing_loaded(
     assert run_load(etl_database, path) == 1
 
     output = capsys.readouterr()
-    assert f"FAIL  {rule}" in output.out
+    assert f"{rule}" in output.out
     assert f"value={value}" in output.out
     assert "Nothing was loaded" in output.err
     assert fact_count(etl_database) == 0
@@ -274,7 +274,7 @@ def test_given_dropoff_after_dim_date_when_loading_then_row_is_dropped_and_count
 
     assert fact_count(etl_database) == len(CLEAN)
     output = capsys.readouterr().out
-    assert "dropped at load: 1 rows, dropoff outside dim_date" in output
+    assert "dropped 1 rows with a dropoff outside dim_date" in output
 
 
 def test_given_normal_trips_when_loading_then_none_are_dropped(
@@ -283,9 +283,7 @@ def test_given_normal_trips_when_loading_then_none_are_dropped(
     assert run_load(etl_database, write_csv(tmp_path / "g.csv", CLEAN)) == 0
 
     assert fact_count(etl_database) == len(CLEAN)
-    assert (
-        "dropped at load: 0 rows, dropoff outside dim_date" in capsys.readouterr().out
-    )
+    assert "dropoff outside dim_date" not in capsys.readouterr().out
 
 
 def test_given_late_dropoff_and_unknown_zone_when_loading_then_zone_still_fails(
@@ -296,7 +294,7 @@ def test_given_late_dropoff_and_unknown_zone_when_loading_then_zone_still_fails(
 
     assert run_load(etl_database, write_csv(tmp_path / "g.csv", rows)) == 1
 
-    assert "FAIL  PULocationID exists in dim_location" in capsys.readouterr().out
+    assert "PULocationID exists in dim_location" in capsys.readouterr().out
     assert fact_count(etl_database) == 0
 
 

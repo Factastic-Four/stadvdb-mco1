@@ -98,7 +98,7 @@ You should see `green_taxi.csv` (about 75 MB) and `yellow_taxi.csv` (about 3 GB)
 ## 7. Load the database
 
 ```
-uv run python -m mco1.setup --full --skip-optimizations
+uv run setup --full --skip-optimizations
 ```
 
 - `--full` loads green and yellow. Without it only the green file is loaded and the

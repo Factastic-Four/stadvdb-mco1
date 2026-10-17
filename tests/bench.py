@@ -379,7 +379,7 @@ async def refuse_synthetic_data(connection) -> None:
     if (await cursor.fetchone())["label"] == SYNTHETIC_LABEL:
         raise SystemExit(
             "Refusing to benchmark: fact_trip was loaded from SYNTHETIC data. "
-            "Reload the real CSV first (uv run python -m mco1.etl.load --csv ...)."
+            "Reload the real CSV first (uv run load --csv ...)."
         )
 
 

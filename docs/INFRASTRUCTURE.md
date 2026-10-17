@@ -17,7 +17,7 @@ This project runs locally. There is no cloud deployment. The infrastructure is o
 | Component      | How it runs                                    | Port | Started by                              |
 | :------------- | :--------------------------------------------- | :--- | :-------------------------------------- |
 | **PostgreSQL** | Docker container `mco1-db` (`postgres:16`)     | 5432 | `docker compose up -d`                  |
-| **API**        | uvicorn                                        | 8000 | `uv run uvicorn mco1.api.main:app --reload`  |
+| **API**        | uvicorn                                        | 8000 | `uv run dev`  |
 | **Web (dev)**  | Vite                                           | 5173 | `cd web && bun run dev`                 |
 
 In development the Vite server proxies every `/api` request to `http://localhost:8000` (see `web/vite.config.ts`). For a single-process run, build the frontend with `cd web && bun run build`. FastAPI then serves `web/dist` at `/` if that folder exists.
@@ -63,7 +63,7 @@ The container can read the Parquet and CSV files (for example, with `COPY` or `f
 
 ## 3. Environment Variables
 
-`mco1.setup` creates `.env` for you; to do it by hand, copy the template once: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`). `.env` is gitignored. Never commit it.
+`uv run setup` creates `.env` for you; to do it by hand, copy the template once: `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`). `.env` is gitignored. Never commit it.
 
 | Key                                      | Used by        | Purpose                                                        |
 | :--------------------------------------- | :------------- | :------------------------------------------------------------- |
@@ -97,12 +97,12 @@ If you add a new variable, add it to `.env.example` in the same commit and to th
 
 ### Loading the warehouse
 
-**Fresh clone: one command.** `uv run python -m mco1.setup` (add `--full` for green and yellow) prints one line per step: (0) creates `.env` from `.env.example` with local defaults if missing; (1) `docker info`, stopping with "Start Docker Desktop and run this again." if Docker is down; (2) `docker compose up -d --wait`, which waits for the database healthcheck; (3) finds `data/clean/*.csv`, unzips `*.csv.gz` if there is no `.csv`, or builds the CSVs by running `scripts/etl/build_clean.py` (download the 2025 TLC parquet files, clean them with the team's `transform_data.py`, write `data/clean/`; files already downloaded are skipped, and the quick default passes `--green-only`); (4) calls the loader below (`mco1.etl.load.run`; a quick setup loads only `green_taxi.csv`); (5) prints the `fact_trip` row count and `Setup OK` with the time taken. It uses only Python, `docker` and `uv` through `subprocess` and `pathlib`, so it behaves the same on Windows, macOS and Linux. It is idempotent because the loader reloads `fact_trip`. The loader alone, described next, is for when the database is already up. `tests/test_setup.py` covers the steps with tiny files and a throwaway database.
+**Fresh clone: one command.** `uv run setup` (add `--full` for green and yellow) shows a spinner per step and a ✓ with the time when it finishes (set `NO_COLOR=1` to turn the colors off): (0) creates `.env` from `.env.example` with local defaults if missing; (1) `docker info`, stopping with "Start Docker Desktop and run this again." if Docker is down; (2) `docker compose up -d --wait`, which waits for the database healthcheck; (3) finds `data/clean/*.csv`, unzips `*.csv.gz` if there is no `.csv`, or builds the CSVs by running `scripts/etl/build_clean.py` (download the 2025 TLC parquet files, clean them with the team's `transform_data.py`, write `data/clean/`; files already downloaded are skipped, and the quick default passes `--green-only`); (4) calls the loader below (`mco1.etl.load.run`; a quick setup loads only `green_taxi.csv`); (5) prints the `fact_trip` row count, builds the indexes and summary tables (`uv run optimize` does only this step) and ends with `Setup complete` and the time taken. It uses only Python, `docker` and `uv` through `subprocess` and `pathlib`, so it behaves the same on Windows, macOS and Linux. It is idempotent because the loader reloads `fact_trip`. The loader alone, described next, is for when the database is already up. `tests/test_setup.py` covers the steps with tiny files and a throwaway database.
 
 One command builds the schema, fills the dimensions and loads the cleaned Green CSV into `warehouse.fact_trip`. It works on a fresh clone:
 
 ```bash
-docker compose up -d && uv run python -m mco1.etl.load --csv data/clean
+docker compose up -d && uv run load --csv data/clean
 ```
 
 `--csv` is one CSV file or a folder of CSVs (default `data/clean`). **Green and yellow files can sit in the same folder.** The loader tells them apart by the timestamp column (`lpep_pickup_datetime` is green, `tpep_pickup_datetime` is yellow) and sets `fact_trip.taxi_type_key` (1 Yellow, 2 Green). Yellow has no `trip_type`, so those rows get -1 ("Not recorded"); green has no `airport_fee`, so those rows get NULL. `fact_trip` keeps both totals: `total_amount` as charged, and `new_total_amount` rebuilt by the E and T cleaning (NULL when a file has no such column). A column holding a dimension's name (`Credit card`, `Curb Mobility, LLC`) is turned back into its code using the dimension tables, so files with codes or with names both load. `--database-url` overrides `DATABASE_URL` from `.env`. The input uses the original TLC column names, an empty field means NULL, and extra columns (such as `store_and_fwd_flag`) are ignored.
@@ -126,8 +126,10 @@ After a real load, check it with `uv run python tests/sanity_real_data.py`. It i
 Start the API with:
 
 ```bash
-uv run uvicorn mco1.api.main:app --reload
+uv run dev
 ```
+
+It prints a short banner (URL, docs URL, whether the database is online, the active `MCO1_QUERY_VERSION`) and restarts on changes under `src/`. Use `--port 8001` for another port and `--no-reload` to turn the restart off. After a pull that changes `schema/optimizations.sql` or `schema/summary_tables.sql`, run `uv run optimize` to rebuild the indexes and summary tables; a missing summary table makes the `mv` queries fall back to the slow original SQL without any error.
 
 FastAPI also publishes interactive OpenAPI documentation at
 <http://localhost:8000/docs>.

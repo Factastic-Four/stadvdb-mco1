@@ -17,6 +17,7 @@
   import { MAP_LEVEL, hasMap } from '$lib/charts/zone-map'
   import ResultsTable from '$lib/components/ResultsTable.svelte'
   import { drillTarget, type DrillTarget, type RowRecord } from '$lib/reports/drill'
+  import { spotlight } from '$lib/motion/anime'
   import QueryStatus from '$lib/components/QueryStatus.svelte'
   import { timing, timingKey } from '$lib/state/timing.svelte'
   import ResultsSkeleton from '$lib/components/ResultsSkeleton.svelte'
@@ -208,7 +209,7 @@
             </aside>
 
             <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-            <div class="relative h-96 min-w-0 flex-none p-3 md:p-4 md:h-auto md:min-h-72 md:min-h-0 md:flex-1">
+            <div use:spotlight class="spotlight relative h-96 min-w-0 flex-none p-3 md:p-4 md:h-auto md:min-h-72 md:min-h-0 md:flex-1">
               {#if mapActive && level !== MAP_LEVEL}
                 <div class="flex h-full items-center justify-center">
                   <EmptyState

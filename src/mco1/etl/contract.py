@@ -1,20 +1,17 @@
-"""The data contract: what the cleaned CSV must look like before we load it.
-
-HARD rules stop the load. SOFT rules only warn. Every rule is one line in
-CHECKS, so changing a rule's level means changing HARD to SOFT (or back).
-"""
+import sys
 
 import psycopg
 
+from mco1 import console
 from mco1.etl.staging import EXAMPLE_COLUMNS, STAGING_TABLE
 
 HARD = "HARD"
 SOFT = "SOFT"
 SHOW_VALUES = 5
+EXAMPLE_WIDTH = 110
 
 ROWS = f"{STAGING_TABLE} t"
 ALL_ROWS = "'(all rows)'"
-# One offending row, shown as file:line then the values in CSV column order.
 ROW_VALUES = " || ' | ' || ".join(f"COALESCE(t.{c}::text, '')" for c in EXAMPLE_COLUMNS)
 EXAMPLE_ROW = f"min(t.src_file || ':' || t.src_line || '  ' || {ROW_VALUES})"
 EXTRA_COLUMNS = [
@@ -29,7 +26,6 @@ EXTRA_COLUMNS = [
 
 
 def check(name, level, value, bad, source=ROWS, count="count(*)", example=EXAMPLE_ROW):
-    """One rule. `bad` is true for an offending row; `value` is what we show."""
     shown = f"COALESCE(({value})::text, '(empty)')"
     return {
         "name": name,
@@ -42,7 +38,6 @@ def check(name, level, value, bad, source=ROWS, count="count(*)", example=EXAMPL
 
 
 def in_dimension(column, value, dim_table, dim_key):
-    """Every value must exist in the dimension. An empty value counts as bad."""
     exists = f"SELECT 1 FROM warehouse.{dim_table} d WHERE d.{dim_key} = {value}"
     return check(
         f"{column} exists in {dim_table}", HARD, value, f"NOT EXISTS ({exists})"
@@ -108,18 +103,18 @@ def find_offenders(conn: psycopg.Connection, rule: dict) -> list[tuple]:
 
 
 def print_offenders(rule: dict, offenders: list[tuple]) -> None:
-    tag = "FAIL" if rule["level"] == HARD else "WARN"
-    print(f"  {tag}  {rule['name']}")
+    if rule["level"] == HARD:
+        console.failure(rule["name"], sys.stdout)
+    else:
+        console.warning(rule["name"])
     for value, rows, example in offenders:
-        example_text = f"  e.g. {example}" if example else ""
-        print(f"        value={value}  rows={rows:,}{example_text}")
+        example_text = f"  e.g. {example[:EXAMPLE_WIDTH]}" if example else ""
+        console.detail(f"value={value}  rows={rows:,}{example_text}")
     if len(offenders) == SHOW_VALUES:
-        print(f"        (showing the {SHOW_VALUES} most common values)")
+        console.detail(f"(showing the {SHOW_VALUES} most common values)")
 
 
 def run_checks(conn: psycopg.Connection) -> tuple[int, int]:
-    """Run every rule on the staged rows. Returns (hard failures, soft warnings)."""
-    print(f"  (example rows show: {' | '.join(EXAMPLE_COLUMNS)})")
     hard_failures = 0
     soft_warnings = 0
     for rule in CHECKS:
@@ -135,12 +130,9 @@ def run_checks(conn: psycopg.Connection) -> tuple[int, int]:
 
 
 def enforce_contract(conn: psycopg.Connection) -> int:
-    """Raise if any HARD rule fails. Returns the number of SOFT warnings."""
-    print("Checking the data contract...")
     hard_failures, soft_warnings = run_checks(conn)
     if hard_failures:
         raise ValueError(
             f"{hard_failures} HARD contract rule(s) failed. Nothing was loaded."
         )
-    print(f"Contract OK ({soft_warnings} warning(s)).")
     return soft_warnings

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { growBar, reveal } from '$lib/motion/anime'
+  import { glow, growBar, reveal } from '$lib/motion/anime'
   import type { RankedZone } from '$lib/charts/zone-map'
 
   let {
@@ -47,7 +47,7 @@
             <span class="numeric shrink-0">{item.display}</span>
           </span>
           <span class="block h-px w-full bg-border/50" aria-hidden="true">
-            <span class="bar block h-px origin-left" use:growBar={Math.max(item.share, 0.02)}></span>
+            <span class="bar block h-px origin-left" use:growBar={Math.max(item.share, 0.02)} use:glow></span>
           </span>
         </button>
       </li>

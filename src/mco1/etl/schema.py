@@ -5,6 +5,8 @@ from pathlib import Path
 
 import psycopg
 
+from mco1 import console
+
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_FILE = ROOT / "schema" / "initial-schema.sql"
 SEED_FILE = ROOT / "schema" / "seed.sql"
@@ -42,11 +44,10 @@ def existing_tables(conn: psycopg.Connection) -> list[str]:
     return [row[0] for row in rows]
 
 
-def ensure_schema(conn: psycopg.Connection) -> str:
-    """Create schemas and tables from schema/ only when none exist yet."""
+def ensure_schema(conn: psycopg.Connection) -> None:
     present = [name for name in TABLES if name in existing_tables(conn)]
     if len(present) == len(TABLES):
-        return "schema already exists"
+        return
     if present:
         missing = sorted(set(TABLES) - set(present))
         raise ValueError(
@@ -55,12 +56,11 @@ def ensure_schema(conn: psycopg.Connection) -> str:
         )
     conn.execute(SCHEMA_FILE.read_text())
     conn.commit()
-    return "schema created"
 
 
 def download_zone_file() -> None:
     RAW_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"Downloading {ZONE_URL}")
+    console.detail(f"downloading {ZONE_URL}")
     try:
         with urllib.request.urlopen(ZONE_URL, timeout=DOWNLOAD_TIMEOUT_SECONDS) as r:
             ZONE_FILE.write_bytes(r.read())
@@ -92,7 +92,6 @@ def read_zones() -> list[tuple]:
 
 
 def load_dimensions(conn: psycopg.Connection) -> int:
-    """Seed the small dimensions and upsert the zones. Safe to run again."""
     conn.execute(SEED_FILE.read_text())
     zones = read_zones()
     with conn.cursor() as cursor:

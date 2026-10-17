@@ -67,11 +67,11 @@ A course project for STADVDB (Section S40A). The goal:
 
 ```bash
 uv sync
-uv run python -m mco1.setup          # quick: green taxis only, a few minutes
-uv run uvicorn mco1.api.main:app --reload
+uv run setup          # quick: green taxis only, a few minutes
+uv run dev
 ```
 
-That is the whole setup, the same in PowerShell, macOS and Linux. Docker Desktop must be running first. `mco1.setup` does this, one line per step:
+That is the whole setup, the same in PowerShell, macOS and Linux. Docker Desktop must be running first. `uv run setup` does this, with a spinner per step that turns into a ✓ and the time it took:
 
 0. Creates `.env` from `.env.example` with local defaults if you have none.
 1. Checks Docker is running.
@@ -80,7 +80,7 @@ That is the whole setup, the same in PowerShell, macOS and Linux. Docker Desktop
 4. Loads the warehouse.
 5. Prints the `fact_trip` row count and `Setup OK`.
 
-**Quick or full.** The default is quick: Green only, about 530,000 trips, a few minutes in total. Use `uv run python -m mco1.setup --full` for Green and Yellow together (about 44.7 million trips). A full setup downloads about 1 GB, loads in longer than the 5 to 8 minutes the earlier 20.8 million row dataset took, and the Yellow cleaning holds a whole year in memory, so it wants a computer with plenty of RAM. Use quick for frontend and report-SQL work, and full for benchmarks and the final numbers.
+**Quick or full.** The default is quick: Green only, about 530,000 trips, a few minutes in total. Use `uv run setup --full` for Green and Yellow together (about 44.7 million trips). A full setup downloads about 1 GB, loads in longer than the 5 to 8 minutes the earlier 20.8 million row dataset took, and the Yellow cleaning holds a whole year in memory, so it wants a computer with plenty of RAM. Use quick for frontend and report-SQL work, and full for benchmarks and the final numbers.
 
 It is safe to run again: the load replaces the rows, it never adds to them. If you run quick after full, the warehouse goes back to Green only.
 
@@ -109,12 +109,13 @@ cd web && bun install && bun run dev
 | Command                                    | Description                              |
 | :----------------------------------------- | :--------------------------------------- |
 | `uv sync`                                  | Install Python dependencies              |
-| `uv run uvicorn mco1.api.main:app --reload`     | Start the API on port 8000               |
+| `uv run dev`                               | Start the API with auto-reload on port 8000 (`--port`, `--no-reload`) |
 | `uv run ruff check .`                      | Lint                                     |
 | `uv run ruff format .`                     | Format                                   |
 | `uv run pytest`                            | Run tests                                |
-| `uv run python -m mco1.setup`              | Fresh clone to a loaded warehouse (Docker, unzip, load) |
-| `uv run python -m mco1.etl.load --csv data/clean` | Load the cleaned CSV into the warehouse (re-runnable) |
+| `uv run setup`                             | Fresh clone to a loaded warehouse (Docker, unzip, load) |
+| `uv run optimize`                          | Rebuild the indexes and summary tables (after a pull that changes them) |
+| `uv run load --csv data/clean`        | Load the cleaned CSV into the warehouse (re-runnable) |
 | `uv run python tests/sanity_real_data.py`  | Read-only PASS/FAIL checks on the loaded data |
 | `cd web && bun install`                    | Install frontend dependencies            |
 | `cd web && bun run dev`                    | Start the Vite dev server                |

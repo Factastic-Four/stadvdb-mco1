@@ -334,7 +334,7 @@
       color-mix(in srgb, var(--iris) var(--aurora-1), transparent) 0%,
       transparent 70%
     );
-    animation-duration: 20s;
+    animation-duration: 14s;
   }
   .aurora-bg::after {
     width: 60vw;
@@ -346,8 +346,33 @@
       color-mix(in srgb, var(--foam) var(--aurora-2), transparent) 0%,
       transparent 70%
     );
-    animation-duration: 28s;
+    animation-duration: 18s;
     animation-direction: reverse;
+  }
+
+  .particle {
+    position: absolute;
+    border-radius: 9999px;
+    opacity: 0;
+    background: color-mix(in srgb, var(--foam) 80%, var(--text));
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--iris) 55%, transparent);
+    pointer-events: none;
+  }
+
+  .cursor-glow {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(
+        560px circle at var(--pointer-x, 50%) var(--pointer-y, 30%),
+        color-mix(in srgb, var(--iris) 16%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        280px circle at var(--pointer-x, 50%) var(--pointer-y, 30%),
+        color-mix(in srgb, var(--foam) 14%, transparent),
+        transparent 70%
+      );
   }
 
   .glass {
@@ -402,7 +427,8 @@
   }
   .gradient-text {
     color: var(--iris);
-    background: linear-gradient(135deg, var(--iris) 0%, var(--foam) 50%, var(--rose) 100%);
+    background: linear-gradient(135deg, var(--iris) 0%, var(--foam) 25%, var(--rose) 50%, var(--foam) 75%, var(--iris) 100%);
+    background-size: 200% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -443,6 +469,39 @@
     );
     transform: translateX(-100%);
     animation: shimmer 2s ease-in-out infinite;
+  }
+
+  .sheen-track {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .sheen-band {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    transform: translateX(-130%) skewX(-20deg);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--tone, var(--text)) 14%, transparent),
+      transparent
+    );
+  }
+
+  .spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      200px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+      color-mix(in srgb, var(--tone, var(--iris)) calc(var(--spot-strength, 0) * 16%), transparent),
+      transparent 70%
+    );
   }
 
   .fade-in-up {
@@ -493,10 +552,10 @@
     transform: translate(0, 0) scale(1);
   }
   33% {
-    transform: translate(40px, -60px) scale(1.08);
+    transform: translate(140px, -120px) scale(1.18);
   }
   66% {
-    transform: translate(-30px, 40px) scale(0.95);
+    transform: translate(-110px, 90px) scale(0.9);
   }
 }
 @keyframes shimmer {

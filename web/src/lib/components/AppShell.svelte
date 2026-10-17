@@ -3,6 +3,7 @@
   import MenuIcon from '@lucide/svelte/icons/menu'
   import { Button } from '$lib/components/ui/button'
   import * as Sheet from '$lib/components/ui/sheet'
+  import { cursorGlow, particles, shift } from '$lib/motion/anime'
   import ThemeMenu from './ThemeMenu.svelte'
 
   let { nav, children }: { nav: Snippet<[() => void]>; children: Snippet } = $props()
@@ -11,7 +12,9 @@
   const closeDrawer = () => (drawerOpen = false)
 </script>
 
-<div class="aurora-bg" aria-hidden="true"></div>
+<div class="aurora-bg" aria-hidden="true" use:particles>
+  <div class="cursor-glow" use:cursorGlow></div>
+</div>
 
 <div class="flex min-h-dvh flex-col pb-[env(safe-area-inset-bottom)] workspace:h-dvh workspace:overflow-hidden">
   <header class="glass sticky top-0 z-20 shrink-0 rounded-none border-x-0 border-t-0 pt-[env(safe-area-inset-top)]">
@@ -26,7 +29,7 @@
         <MenuIcon />
       </Button>
       <div class="flex min-w-0 flex-1 items-baseline gap-3">
-        <span class="font-medium tracking-tight">NYC Taxi OLAP</span>
+        <span class="gradient-text font-medium tracking-tight" use:shift>NYC Taxi OLAP</span>
         <span class="eyebrow hidden truncate sm:inline">2025 trip warehouse</span>
       </div>
       <ThemeMenu />

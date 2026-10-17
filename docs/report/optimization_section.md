@@ -1,5 +1,17 @@
 # Query Optimization of the Report Workload
 
+## At a glance
+
+All numbers are medians of five warm runs on 44,697,203 trips, and every speedup divides by the original query timed in the same stage. Stages 1 and 2 ran on 2026-10-16 and stage 3 on 2026-10-17, after summary tables D and E were added.
+
+| Technique | Best case | Typical case | Worst case | Extra cost |
+| :-- | :-- | :-- | :-- | :-- |
+| Query rewrite | rollup by day, 6.90× | 1.2× to 1.7× | rate_share, 0.59× (slower) | none |
+| Covering indexes | rollup by day, 7.19× | 1.2× to 3.0× | rate_share, 0.66× (slower) | 1,642 MB, 67.7 s to build |
+| Summary tables | cardtip with card payments, 1438× | 100× to 500× | drilldown by hour in March, 8.62× | 495 MB, 87.4 s to build |
+
+Every optimized query returns exactly the same rows as the original (33 of 33 combinations, for all three techniques).
+
 ## 1 Experimental Setup
 
 All measurements come from one machine: an AMD Ryzen 7 5800HS (8 cores, 16 threads) with 15 GiB of RAM and a 475 GB NVMe SSD, running CachyOS (kernel 7.2.4-3-cachyos). PostgreSQL 16.15 ran in the container `mco1-db` under Docker 29.7.2 (Docker Desktop, 14.65 GiB VM memory cap, 16 CPUs) with `shared_buffers` 256MB, `work_mem` 4MB, `effective_cache_size` 4GB, `max_parallel_workers_per_gather` 2 and JIT on. The fact table holds 44,697,203 trips, of which 44,168,230 are Yellow and 528,973 are Green, joined to 266 locations and 366 dates. Three Yellow trips whose dropoff date (2 or 5 January 2026) fell outside `dim_date` were dropped at load. `dim_date` was extended to 2026-01-31 after this run, so a fresh setup keeps them (44,697,206 rows); the benchmark was not re-run on that dataset. Before any optimization `fact_trip` occupied 7021 MB, 6062 MB of it the table itself. An earlier run on a different machine with 20,806,646 rows is not comparable and is not used anywhere in this section.
@@ -74,9 +86,11 @@ Two indexes were added. `ix_fact_trip_pivot` is on (`pickup_location_key`, `pick
 | `ix_fact_trip_rollup` | 43.30 | – | 1345 MB |
 | `VACUUM (ANALYZE) fact_trip` | 1.26 | – | – |
 | `fact_trip` with both indexes | – | – | 8662 MB (7021 MB before) |
-| `mv_trip_a` | 26.82 | 483,294 | 43 MB |
-| `mv_trip_b` | 29.08 | 4,271,606 | 376 MB |
-| `mv_trip_c` | 19.10 | 712,160 | 63 MB |
+| `mv_trip_a` | 21.50 | 483,294 | 43 MB |
+| `mv_trip_b` | 37.08 | 4,271,606 | 376 MB |
+| `mv_trip_c` | 25.38 | 712,160 | 63 MB |
+| `mv_trip_d` | 2.22 | 52,036 | 5.0 MB |
+| `mv_trip_e` | 1.22 | 96,479 | 8.2 MB |
 
 Data sources: `notes/bench/opt1_index_build.json`, `notes/bench/opt1_mv_build.json`.
 
@@ -106,52 +120,98 @@ For full-year queries the rollup index is not chosen. The plan for rollup by day
 
 ## 5 Technique 3: Summary Tables
 
-Three materialized views hold pre-aggregated sums and counts (trips, sum and count of the fare, sum of the tip, sum of the total minus the tip, sum of the total). `mv_trip_a` is grouped by pickup date, pickup location, payment type, vendor and taxi type. `mv_trip_b` adds the pickup hour, and `mv_trip_c` adds the rate code to the grain of A. Table 3 gives their sizes and build times: 483,294, 4,271,606 and 712,160 rows, 43, 376 and 63 MB in total 482 MB, built in 75.0 s. The rewritten SQL is run on the view in place of `fact_trip`. Cardtip, rollup and drilldown by borough or zone read A, drilldown by hour and pivot read B, and rate_share reads C. If a query would need both the hour and the rate code, which no current report level does, or if the view is missing or not populated, the code falls back to the original SQL on `fact_trip`. The borough filter works through the location join, and the date, payment type, vendor and taxi type filters are part of the grain.
+### 5.1 What was built
+
+Five materialized views hold pre-aggregated sums and counts (trips, sum and count of the fare, sum of the tip, sum of the total minus the tip and sum of the total). Counts and sums are stored, never averages, so averages and percentages are recomputed exactly.
+
+| View | Grain | Rows | Serves |
+| :-- | :-- | --: | :-- |
+| `mv_trip_a` | pickup date, location, payment type, vendor, taxi type | 483,294 | rollup, and any report with a date filter that needs no hour or rate code |
+| `mv_trip_b` | A plus the pickup hour | 4,271,606 | drilldown by hour and pivot with a date filter |
+| `mv_trip_c` | A plus the rate code | 712,160 | rate_share with a date filter |
+| `mv_trip_d` | B without the date | 52,036 | drilldown and pivot with no date filter |
+| `mv_trip_e` | C at month grain, with the weekend flag | 96,479 | rate_share and cardtip with no date filter |
+
+Table 3 gives their build times and sizes: 495 MB in total, built in 87.4 s. D is built from B and E from C, so they cost only 2.2 s and 1.2 s. The code picks the smallest view that covers the report, level and filters. If no view covers the query (hour and rate code together, which no current report level needs) or a view is missing or not populated, it falls back to the original SQL. The borough filter works through the location join, and the date, payment type, vendor and taxi type filters are part of the grain.
+
+### 5.2 Results
 
 **Table 5.** Median time in ms with the summary tables, with the speedup over the original of the same stage in parentheses.
 
 | Report | Level | None | Manhattan, payment 1 | Manhattan, March |
 | :-- | :-- | --: | --: | --: |
-| cardtip | borough_daytype | 202 (75.04×) | 143 (141.72×) | 37 (71.10×) |
-| drilldown | borough | 62 (108.10×) | 39 (95.04×) | 29 (49.35×) |
-| drilldown | hour | 414 (14.37×) | 318 (13.31×) | 175 (8.43×) |
-| drilldown | zone | 62 (103.38×) | 39 (117.23×) | 29 (52.43×) |
-| pivot | borough | 282 (15.81×) | 195 (13.41×) | 131 (9.76×) |
-| pivot | zone | 286 (15.15×) | 196 (16.95×) | 134 (10.22×) |
-| rate_share | month | 797 (9.06×) | 437 (10.58×) | 78 (20.11×) |
-| rate_share | year | 577 (11.86×) | 434 (10.03×) | 77 (20.07×) |
-| rollup | day | 47 (505.93×) | 150 (103.84×) | 38 (56.80×) |
-| rollup | month | 48 (400.09×) | 143 (93.30×) | 39 (46.48×) |
-| rollup | year | 47 (309.60×) | 142 (75.31×) | 36 (42.20×) |
+| cardtip | borough_daytype | 20 (857.02×) | 16 (1438.45×) | 37 (74.95×) |
+| drilldown | borough | 15 (495.08×) | 8 (512.10×) | 30 (51.12×) |
+| drilldown | hour | 16 (423.30×) | 17 (279.81×) | 186 (8.62×) |
+| drilldown | zone | 16 (435.41×) | 8 (621.34×) | 30 (55.63×) |
+| pivot | borough | 14 (345.24×) | 9 (338.71×) | 140 (9.93×) |
+| pivot | zone | 19 (267.66×) | 9 (398.77×) | 141 (10.59×) |
+| rate_share | month | 54 (149.58×) | 19 (265.88×) | 38 (45.08×) |
+| rate_share | year | 27 (286.04×) | 13 (374.26×) | 36 (47.48×) |
+| rollup | day | 48 (538.90×) | 158 (107.91×) | 37 (62.68×) |
+| rollup | month | 51 (410.83×) | 154 (98.69×) | 38 (50.76×) |
+| rollup | year | 49 (334.90×) | 152 (83.24×) | 36 (46.74×) |
 
 Data sources: `notes/bench/final_table.md`, `notes/bench/raw/opt1_s3_*-mv.csv`.
 
-Speedups range from 8.43 times (drilldown by hour, March) to 505.93 times (rollup by day, no filter). In the saved plan, rollup by day reads `mv_trip_a` with a Parallel Seq Scan of 161,098 rows per worker and takes 47 ms, against 31,558 ms for the original in the same stage, and pivot by zone takes 351 ms against 6,083 ms. The rate_share rows of Table 5 were measured before the rate_share summary-table query was changed to group by integer keys first, so they are not re-measured here. A fourth table, `mv_trip_d` (`mv_trip_b` without the date), was added after the benchmark run and has not been benchmarked on the PC. The cost is storage and freshness. The views are snapshots, so they are stale after new trips are loaded until `REFRESH MATERIALIZED VIEW` is run, the code only checks that a view is populated, and we did not measure the refresh time.
+Speedups range from 8.62 times (drilldown by hour, March) to 1,438 times (cardtip with card payments). Three things stand out:
+
+- **Every drilldown, pivot, rate_share and cardtip query without a date filter finishes in 54 ms or less.** Drilldown and pivot read `mv_trip_d` (52,036 rows), and rate_share and cardtip read `mv_trip_e` (96,479 rows). Both tables are small enough that the plans are a single sequential scan.
+- **The date-filtered queries are the slowest ones.** Drilldown by hour and pivot take 140 to 186 ms in March because a date filter forces them back onto `mv_trip_b` (4.27 million rows), 82 times larger than D. The smaller views cannot serve them: A and C have no hour, and D and E have no date.
+- **Rollup is the only report that always reads the daily table.** It groups by date, so it uses `mv_trip_a` (483,294 rows) and takes about 50 ms with no filter. The card-payment filter raises it to about 155 ms.
+
+The plans show the same picture. Rollup by day reads `mv_trip_a` with a Parallel Seq Scan of 161,098 rows per worker and takes 50.0 ms against 33,957 ms for the original in the same stage. Pivot by zone scans `mv_trip_d` and takes 21.5 ms against 6,766 ms. Rate_share by month scans `mv_trip_e` and takes 60.7 ms against 11,771 ms, and cardtip scans `mv_trip_e` and takes 33.3 ms against 17,901 ms. The slowdown that the rewrite alone caused for rate_share (Section 3) is gone, because the query now groups 96,479 rows instead of 44.7 million. These plans are single runs, so their times differ a little from the medians.
 
 Data sources: `schema/summary_tables.sql`, `src/mco1/api/queries/summary.py`, `notes/bench/opt1_mv_build.json`, `notes/bench/plans/opt1_s3_*.txt`.
 
+### 5.3 What it costs
+
+The views are snapshots of `fact_trip`. After new trips are loaded they are stale until `REFRESH MATERIALIZED VIEW` is run, in the order B before D and C before E, because D is built from B and E from C. The code only checks that a view is populated, it does not check that it is fresh, and we did not measure the refresh time.
+
 ## 6 Correctness
 
-For each technique we ran every report level with the three filter sets, 33 combinations, on the real data. The original and the optimized result were compared with `EXCEPT ALL` in both directions, so duplicate rows count, and then compared as ordered row lists together with the column names and column types. All 33 of 33 combinations were identical for the rewrite, the index and the summary-table version, including the amounts the reports round to two decimals.
+For each technique we ran every report level with the three filter sets, which is 33 combinations, on the real data. The original and the optimized result were compared with `EXCEPT ALL` in both directions, so duplicate rows count, and then compared as ordered row lists together with the column names and column types.
+
+All 33 of 33 combinations were identical for the rewrite, the index version and the summary-table version, including the amounts the reports round to two decimals. The summary-table proof covers all five views: the 33 combinations read `mv_trip_a` 12 times, `mv_trip_b` 3 times, `mv_trip_c` 2 times, `mv_trip_d` 10 times and `mv_trip_e` 6 times.
 
 Data sources: `notes/bench/proofs/opt1_rewrite_except.txt`, `notes/bench/proofs/opt1_index_except.txt`, `notes/bench/proofs/opt1_mv_except.txt`.
 
 ## 7 Discussion
 
+### 7.1 Which technique helps where
+
 **Table 6.** Range of the speedups over all levels and filter sets of a report.
 
 | Report | Rewrite | Index | Summary tables |
 | :-- | --: | --: | --: |
-| cardtip | 1.15–1.81 | 1.19–2.01 | 71.10–141.72 |
-| drilldown | 0.93–1.25 | 0.88–1.30 | 8.43–117.23 |
-| pivot | 1.02–1.71 | 1.02–3.04 | 9.76–16.95 |
-| rate_share | 0.59–1.00 | 0.66–1.00 | 9.06–20.11 |
-| rollup | 1.07–6.90 | 1.39–7.19 | 42.20–505.93 |
+| cardtip | 1.15–1.81 | 1.19–2.01 | 74.95–1438.45 |
+| drilldown | 0.93–1.25 | 0.88–1.30 | 8.62–621.34 |
+| pivot | 1.02–1.71 | 1.02–3.04 | 9.93–398.77 |
+| rate_share | 0.59–1.00 | 0.66–1.00 | 45.08–374.26 |
+| rollup | 1.07–6.90 | 1.39–7.19 | 46.74–538.90 |
 
 Data sources: `notes/bench/final_table.md`.
 
-The summary tables give the largest speedup for every report. The two cheaper techniques help unevenly: the rewrite alone is worth 4.5 to 6.9 times for rollup and 1.7 times for pivot without a filter, the indexes add a further factor for pivot (3.04 and 2.80 times without a filter), and for rate_share both are slower than the original without the March filter. The cost side is different for each technique. The two indexes take 1,642 MB (297 MB and 1345 MB) and 67.7 s to build, and they must be maintained on every insert, which we did not measure. The summary tables take 482 MB and 75.0 s to build, and they go stale as described in Section 5.
+- **Summary tables** give the largest speedup for every report, by one to two orders of magnitude over the other two techniques.
+- **The rewrite** is worth 4.5 to 6.9 times for rollup and 1.7 times for pivot without a filter. For rate_share it is slower than the original, because its grouped query spills to disk.
+- **The indexes** add a further factor for pivot (3.04 and 2.80 times without a filter). For rate_share they are still slower than the original without the March filter.
 
-Several threats limit these results. All numbers come from one machine, with Postgres in a container under Docker Desktop, five timed runs per query and three filter sets. The noise can be measured because stage 3 ran the original SQL again, and its saved plans use sequential scans: its medians differ from stage 1 by between -23.4 and 0.0 percent over the 33 cells, with a median absolute difference of 6.7 percent. Interleaving removes drift inside a stage but not between stages, which is why each speedup uses the original of its own stage, and why differences below about 10 to 20 percent should not be interpreted. The plans are single runs, whose times differ from the medians (31,952 ms against 24,315 ms for rollup by day). We saved no plans for filtered queries.
+### 7.2 What each technique costs
 
-Future work, none of which has been done: testing `work_mem` for rate_share, storing money as integer cents, partitioning `fact_trip` by month and changing the number of parallel workers.
+| Technique | Storage | Build time | Other cost |
+| :-- | --: | --: | :-- |
+| Rewrite | none | none | none |
+| Two covering indexes | 1,642 MB (297 MB and 1,345 MB) | 67.7 s | maintained on every insert, which we did not measure |
+| Five summary tables | 495 MB | 87.4 s | stale after new loads until refreshed (Section 5.3) |
+
+### 7.3 Threats to validity
+
+- **One machine.** All numbers come from one computer, with Postgres in a container under Docker Desktop, five timed runs per query and three filter sets.
+- **Noise.** It can be measured, because stage 3 ran the original SQL again on a different day, and its saved plans use sequential scans. Its medians differ from stage 1 by between -19.0 and +12.5 percent over the 33 cells, with a median absolute difference of 8.7 percent. Interleaving removes drift inside a stage but not between stages, which is why each speedup uses the original of its own stage, and why differences below about 10 to 20 percent should not be interpreted.
+- **Single-run plans.** Their times differ from the medians (33,957 ms against 24,315 ms for rollup by day).
+- **No filtered plans.** We saved no plans for filtered queries.
+- **Dataset.** The benchmark ran on 44,697,203 rows, and a fresh setup now loads 44,697,206 because `dim_date` was extended (Section 1).
+
+### 7.4 Future work
+
+None of this has been done: testing `work_mem` for rate_share, storing money as integer cents, partitioning `fact_trip` by month and changing the number of parallel workers.

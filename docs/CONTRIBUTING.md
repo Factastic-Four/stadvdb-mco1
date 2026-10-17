@@ -158,15 +158,15 @@ git clone https://github.com/Factastic-Four/stadvdb-mco1.git
 cd stadvdb-mco1
 
 uv sync                          # installs Python deps into .venv
-uv run python -m mco1.setup      # .env, database, data and warehouse in one go
+uv run setup      # .env, database, data and warehouse in one go
 cd web && bun install            # installs frontend deps
 ```
 
-Docker Desktop must be running before `mco1.setup`. The commands are the same in PowerShell, macOS and Linux. The default is a quick setup (Green taxis only, a few minutes). Use `uv run python -m mco1.setup --full` for Green and Yellow (about 20.8 million trips); that is the one to use for benchmarks and final numbers. See the README quick setup and [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#loading-the-warehouse) for what each step does.
+Docker Desktop must be running before `uv run setup`. The commands are the same in PowerShell, macOS and Linux. The default is a quick setup (Green taxis only, a few minutes). Use `uv run setup --full` for Green and Yellow (about 44.7 million trips); that is the one to use for benchmarks and final numbers. See the README quick setup and [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#loading-the-warehouse) for what each step does.
 
 ### 2.3 The Data
 
-The `data/` folder is gitignored, so each teammate builds their own copy, and `mco1.setup` does it: it downloads the 2025 TLC files and cleans them with the pipeline in `scripts/etl/` (the E and T of the ETL; the loader in `src/mco1/etl/` is the L). The cleaned CSVs land in `data/clean/`. If someone gives you ready-made CSVs (`green_taxi.csv`, `yellow_taxi.csv`, or the `.csv.gz` versions), put them in `data/clean/` before running setup and it skips the download. The database container sees the folder read-only at `/data`.
+The `data/` folder is gitignored, so each teammate builds their own copy, and `uv run setup` does it: it downloads the 2025 TLC files and cleans them with the pipeline in `scripts/etl/` (the E and T of the ETL; the loader in `src/mco1/etl/` is the L). The cleaned CSVs land in `data/clean/`. If someone gives you ready-made CSVs (`green_taxi.csv`, `yellow_taxi.csv`, or the `.csv.gz` versions), put them in `data/clean/` before running setup and it skips the download. The database container sees the folder read-only at `/data`.
 
 ### 2.4 Verify Your Setup
 
@@ -177,7 +177,7 @@ Run each check. All of them must pass.
 | 1 | Database is healthy  | `docker inspect -f '{{.State.Health.Status}}' mco1-db`         | `healthy` (can take about 10 seconds after start) |
 | 2 | Can open psql        | `docker exec -it mco1-db psql -U YOUR_USER -d YOUR_DATABASE -c 'select 1'` | A table showing `1`; use values from `.env` |
 | 3 | Data is visible      | `docker exec mco1-db ls /data`                                 | `clean`, `green`, `raw` (and `yellow` after a full setup) |
-| 4 | API works            | `uv run uvicorn mco1.api.main:app --reload`, then open <http://localhost:8000/health> | `{"status":"ok"}` |
+| 4 | API works            | `uv run dev`, then open <http://localhost:8000/health> | `{"status":"ok"}` |
 | 5 | Frontend works       | `cd web && bun run dev`, then open <http://localhost:5173>     | The Vite + Svelte starter page                   |
 | 6 | Pre-flight passes    | The four commands in the [Pre-Flight Checklist](#pre-flight-checklist) | No errors                                 |
 

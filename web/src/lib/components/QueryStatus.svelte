@@ -1,6 +1,7 @@
 <script lang="ts">
   import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle'
   import ZapIcon from '@lucide/svelte/icons/zap'
+  import { glow } from '$lib/motion/anime'
 
   let {
     fetching,
@@ -42,7 +43,7 @@
     <span class="text-text">{seconds(elapsed)}</span>
     <span class="hidden md:inline">loading</span>
   {:else if milliseconds !== null}
-    <ZapIcon class="size-3.5 text-iris" aria-hidden="true" />
+    <span class="flex" use:glow><ZapIcon class="size-3.5 text-iris" aria-hidden="true" /></span>
     {#if serverMilliseconds !== null}
       <span>db <span class="text-text">{seconds(serverMilliseconds)}</span></span>
       <span class="text-faint" aria-hidden="true">·</span>
