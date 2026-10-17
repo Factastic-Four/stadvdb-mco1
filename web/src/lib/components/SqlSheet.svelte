@@ -8,6 +8,7 @@
   import { reportSqlQuery } from '$lib/api/queries'
   import type { QueryParameters } from '$lib/api/client'
   import { FILTER_LABELS } from '$lib/reports/catalog'
+  import { KEY_STEP, MIN_SHEET_WIDTH, sheetWidth } from '$lib/state/sheet-width.svelte'
   import { VERSION_DESCRIPTIONS, fallbackNote, fellBack, isQueryVersion } from '$lib/reports/versions'
   import { tokenizeSql } from '$lib/reports/sql-highlight'
   import ErrorState from './ErrorState.svelte'
@@ -48,6 +49,31 @@
     return label ? `${label} (${value})` : String(value)
   }
 
+  let dragging = $state(false)
+
+  function startDrag(event: PointerEvent) {
+    dragging = true
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  }
+
+  function drag(event: PointerEvent) {
+    if (dragging) sheetWidth.set(window.innerWidth - event.clientX)
+  }
+
+  function endDrag() {
+    if (!dragging) return
+    dragging = false
+    sheetWidth.save()
+  }
+
+  function nudge(event: KeyboardEvent) {
+    const direction = { ArrowLeft: 1, ArrowRight: -1 }[event.key]
+    if (!direction) return
+    event.preventDefault()
+    sheetWidth.set(sheetWidth.value + direction * KEY_STEP)
+    sheetWidth.save()
+  }
+
   let copied = $state(false)
 
   async function copy() {
@@ -59,7 +85,28 @@
 </script>
 
 <Sheet.Root bind:open>
-  <Sheet.Content side="right" class="glass flex w-full flex-col gap-0 sm:max-w-2xl">
+  <Sheet.Content
+    side="right"
+    class={`glass flex flex-col gap-0 ${dragging ? 'transition-none select-none' : ''}`}
+    style={`width: min(100vw, ${sheetWidth.value}px); max-width: 100vw`}
+  >
+    <div
+      role="slider"
+      aria-label="SQL panel width"
+      aria-valuemin={MIN_SHEET_WIDTH}
+      aria-valuemax={window.innerWidth}
+      aria-valuenow={Math.round(sheetWidth.value)}
+      tabindex="0"
+      title="Drag to resize, double-click to reset"
+      class="handle absolute inset-y-0 left-0 z-10 hidden w-2 cursor-col-resize touch-none sm:block"
+      class:active={dragging}
+      onpointerdown={startDrag}
+      onpointermove={drag}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+      ondblclick={() => sheetWidth.reset()}
+      onkeydown={nudge}
+    ></div>
     <Sheet.Header class="border-b border-border">
       <span class="eyebrow">Query transparency</span>
       <Sheet.Title class="display text-2xl">{title}</Sheet.Title>
@@ -134,6 +181,15 @@
 </Sheet.Root>
 
 <style>
+  .handle {
+    transition: background-color 150ms;
+  }
+  .handle:hover,
+  .handle:focus-visible,
+  .handle.active {
+    background: color-mix(in srgb, var(--iris) 45%, transparent);
+    outline: none;
+  }
   .sql-keyword {
     color: var(--iris);
   }

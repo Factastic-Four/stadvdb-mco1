@@ -136,6 +136,30 @@
 {/snippet}
 
 <div role="group" aria-label="Filters" class="flex min-w-0 flex-wrap items-center gap-2">
+  {#if choiceFilters.length > 0 || (hasDateFilters && !dateActive)}
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger class={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+        <ListFilterIcon />
+        Filter
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" class="w-52">
+        {#if hasDateFilters && !dateActive}
+          <DropdownMenu.Item onSelect={addDateRange}>
+            <CalendarIcon /> Pickup dates
+          </DropdownMenu.Item>
+        {/if}
+        {#each choiceFilters as name (name)}
+          <DropdownMenu.Sub>
+            <DropdownMenu.SubTrigger>{FILTER_LABELS[name]}</DropdownMenu.SubTrigger>
+            <DropdownMenu.SubContent class="w-56">
+              {@render choices(name)}
+            </DropdownMenu.SubContent>
+          </DropdownMenu.Sub>
+        {/each}
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
+  {/if}
+
   {#if dateActive}
     <span class="chip">
       <Popover.Root>
@@ -200,30 +224,6 @@
       </button>
     </span>
   {/each}
-
-  {#if choiceFilters.length > 0 || (hasDateFilters && !dateActive)}
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger class={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-        <ListFilterIcon />
-        Filter
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-52">
-        {#if hasDateFilters && !dateActive}
-          <DropdownMenu.Item onSelect={addDateRange}>
-            <CalendarIcon /> Pickup dates
-          </DropdownMenu.Item>
-        {/if}
-        {#each choiceFilters as name (name)}
-          <DropdownMenu.Sub>
-            <DropdownMenu.SubTrigger>{FILTER_LABELS[name]}</DropdownMenu.SubTrigger>
-            <DropdownMenu.SubContent class="w-56">
-              {@render choices(name)}
-            </DropdownMenu.SubContent>
-          </DropdownMenu.Sub>
-        {/each}
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-  {/if}
 
   {#if anyActive}
     <Button variant="ghost" size="sm" class="text-subtle" onclick={() => view.resetFilters()}>
