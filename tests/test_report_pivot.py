@@ -18,7 +18,7 @@ def summary(rows: list[dict]) -> list[tuple]:
 async def test_given_no_filter_when_pivoting_by_zone_then_matches_hand_numbers(
     connection,
 ) -> None:
-    rows = await pivot(connection)
+    rows = await pivot(connection, "zone")
 
     assert summary(rows) == [
         ("Alphabet City", {"h08": 8, "h09": 2, "h10": 2, "h23": 1}, 13),
@@ -37,7 +37,7 @@ async def test_given_no_filter_when_pivoting_by_zone_then_matches_hand_numbers(
 async def test_given_no_filter_when_pivoting_then_every_row_has_all_24_hours(
     connection,
 ) -> None:
-    rows = await pivot(connection)
+    rows = await pivot(connection, "zone")
 
     assert list(rows[0]) == COLUMNS
     assert len(HOUR_COLUMNS) == 24

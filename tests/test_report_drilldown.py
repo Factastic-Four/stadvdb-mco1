@@ -64,22 +64,6 @@ async def test_given_zone_level_when_drilling_then_rows_carry_the_location_key(
 
 
 @pytest.mark.anyio
-async def test_given_one_zone_when_drilling_by_hour_then_matches_hand_numbers(
-    connection,
-) -> None:
-    rows = await drilldown(connection, "hour", {"zone": 4})
-
-    assert as_tuples(rows) == approx(
-        [
-            (8, 8, 17.14, 15.00),
-            (9, 2, 15.00, 20.00),
-            (10, 2, 25.00, 10.00),
-            (23, 1, 30.00, 20.00),
-        ]
-    )
-
-
-@pytest.mark.anyio
 async def test_given_one_day_when_drilling_by_borough_then_only_that_day_counts(
     connection,
 ) -> None:

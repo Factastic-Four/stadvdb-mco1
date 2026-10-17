@@ -1,6 +1,6 @@
 import type { Cell } from '$lib/api/schemas'
 
-export type ColumnFormat = 'text' | 'count' | 'money' | 'percent' | 'hour'
+export type ColumnFormat = 'text' | 'count' | 'money' | 'percent'
 
 export type ColumnSpec = {
   label: string
@@ -29,11 +29,10 @@ export const REPORT_PRESENTATION: Record<string, ReportPresentation> = {
   drilldown: {
     title: 'Fares and tips by place',
     question: 'Where do trips start, what do they cost, and how well do riders tip?',
-    operationNote: 'Click a row to drill down from borough to zone to pickup hour.',
+    operationNote: 'Click a row to drill down from borough to zone.',
     levels: {
       borough: { label: 'Borough', plural: 'boroughs' },
       zone: { label: 'Zone', plural: 'zones' },
-      hour: { label: 'Pickup hour', plural: 'hours' },
     },
     columns: {
       label: { label: 'Place', format: 'text' },
@@ -48,8 +47,8 @@ export const REPORT_PRESENTATION: Record<string, ReportPresentation> = {
     question: 'Which places are busy at which hours of the day?',
     operationNote: 'Hours are pivoted into columns. Click a borough to see its zones.',
     levels: {
-      zone: { label: 'Zone', plural: 'zones' },
       borough: { label: 'Borough', plural: 'boroughs' },
+      zone: { label: 'Zone', plural: 'zones' },
     },
     columns: {
       label: { label: 'Place', format: 'text' },
@@ -76,7 +75,7 @@ export const REPORT_PRESENTATION: Record<string, ReportPresentation> = {
     detailRowType: (level) => level,
   },
   cardtip: {
-    title: 'Card tipping, weekdays and weekends',
+    title: 'Card tipping by borough, weekdays and weekends',
     question: 'How well do card riders tip in each borough, on weekdays against weekends?',
     operationNote:
       'Sliced to credit-card trips, diced by borough and dates, with CUBE subtotals.',
@@ -179,8 +178,6 @@ export function formatCell(value: Cell, format: ColumnFormat): string {
       return moneyFormat.format(value)
     case 'percent':
       return `${value.toFixed(2)}%`
-    case 'hour':
-      return `${String(value).padStart(2, '0')}:00`
     default:
       return String(value)
   }

@@ -21,7 +21,6 @@
     columnSpec,
     formatCell,
     isNumericFormat,
-    type ColumnFormat,
     type ReportPresentation,
   } from '$lib/reports/catalog'
   import type { DrillTarget, RowRecord } from '$lib/reports/drill'
@@ -126,10 +125,6 @@
     pageIndex = 0
   }
 
-  function formatFor(name: string, format: ColumnFormat): ColumnFormat {
-    return name === 'label' && data.level === 'hour' ? 'hour' : format
-  }
-
   function heat(name: string, value: unknown): string | undefined {
     if (!HOUR_COLUMN.test(name) || typeof value !== 'number' || value === 0) return undefined
     const share = Math.round((value / hourMaximum) * 45)
@@ -213,11 +208,11 @@
           {@const subtotal = !isDetail(row)}
           {#snippet rowCells()}
             {#each columns as column, columnIndex (column.name)}
-              {@const format = formatFor(column.name, column.spec.format)}
+              {@const format = column.spec.format}
               {@const value = row[column.name]}
               <td
                 class="border-b border-border/50 px-3 py-2.5 whitespace-nowrap"
-                class:numeric={isNumericFormat(format) || format === 'hour'}
+                class:numeric={isNumericFormat(format)}
                 class:tabular-nums={isNumericFormat(format)}
                 class:text-right={isNumericFormat(format)}
                 class:sticky-label={columnIndex === 0 && stickyLabel}

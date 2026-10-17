@@ -82,10 +82,11 @@ export function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
   }
 }
 
-function categoryAxis(theme: ChartTheme, labels: string[], rotate = 0) {
+function categoryAxis(theme: ChartTheme, labels: string[], rotate = 0, name?: string) {
   return {
     type: 'category',
     data: labels,
+    ...(name ? { name, nameLocation: 'middle', nameGap: rotate ? 52 : 30, nameTextStyle: axisText(theme) } : {}),
     axisLine: { lineStyle: { color: theme.gridLine } },
     axisTick: { show: false },
     axisLabel: { ...axisText(theme), rotate, interval: rotate || labels.length <= 12 ? 0 : 'auto' },
@@ -155,20 +156,17 @@ function rankedItems(
 
 function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   const records = toRecords(data)
-  const byHour = data.level === 'hour'
-  const shown = byHour
-    ? [...records].sort((first, second) => numberOf(first.label) - numberOf(second.label))
-    : records.slice(0, TOP_PLACES)
-  const labels = shown.map((row) => (byHour ? hourLabel(numberOf(row.label)) : String(row.label)))
+  const shown = records.slice(0, TOP_PLACES)
+  const labels = shown.map((row) => String(row.label))
   return {
     legend: {
-      title: byHour ? 'Busiest hours' : 'Top by trips',
+      title: 'Top by trips',
       mode: 'category',
       items: rankedItems(labels, shown.map((row) => row.trips), compactCount, theme.series[0]),
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels, labels.length > 8 && !byHour ? 35 : 0),
+      xAxis: categoryAxis(theme, labels, labels.length > 8 ? 35 : 0),
       yAxis: [valueAxis(theme, 'Trips', compactCount), { ...valueAxis(theme, 'Tip rate', percent, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
@@ -193,7 +191,7 @@ function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
       ],
     },
     rowAt: (index) => shown[index] ?? null,
-    note: !byHour && records.length > TOP_PLACES ? `top ${TOP_PLACES} of ${records.length} by trips` : null,
+    note: records.length > TOP_PLACES ? `top ${TOP_PLACES} of ${records.length} by trips` : null,
   }
 }
 
@@ -211,9 +209,9 @@ function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     option: {
       ...base(theme),
       legend: { show: false },
-      grid: { left: 8, right: 8, top: 8, bottom: 48, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
-      xAxis: { type: 'category', data: hours.map(hourLabel), axisLabel, axisTick: { show: false }, axisLine: { show: false }, splitArea: { show: false } },
-      yAxis: { type: 'category', data: shown.map((row) => String(row.label)), inverse: true, axisLabel: { ...axisLabel, fontFamily: theme.fontBody, fontSize: 11, color: theme.text }, axisTick: { show: false }, axisLine: { show: false } },
+      grid: { left: 8, right: 8, top: 8, bottom: 78, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      xAxis: { type: 'category', data: hours.map(hourLabel), name: 'Pickup hour', nameLocation: 'middle', nameGap: 30, nameTextStyle: axisLabel, axisLabel, axisTick: { show: false }, axisLine: { show: false }, splitArea: { show: false } },
+      yAxis: { type: 'category', data: shown.map((row) => String(row.label)), name: data.level === 'zone' ? 'Pickup zone' : 'Pickup borough', nameLocation: 'end', nameTextStyle: { ...axisLabel, align: 'left' }, inverse: true, axisLabel: { ...axisLabel, fontFamily: theme.fontBody, fontSize: 11, color: theme.text }, axisTick: { show: false }, axisLine: { show: false } },
       visualMap: {
         min: 0,
         max: maximum,
@@ -370,9 +368,9 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      grid: { left: 8, right: 8, top: 8, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      grid: { left: 8, right: 8, top: 28, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
       legend: { show: false },
-      xAxis: categoryAxis(theme, categories, categories.length > 8 ? 35 : 0),
+      xAxis: categoryAxis(theme, categories, categories.length > 8 ? 35 : 0, byPeriod ? 'Period' : 'Borough'),
       yAxis: { ...valueAxis(theme, 'Share of trips', percent), max: 100 },
       tooltip: tooltip(theme, { trigger: 'axis', valueFormatter: exactPercent }),
       series: rateCodes.map((rateCode, index) => ({

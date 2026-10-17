@@ -26,10 +26,8 @@ DROP_FILE = ROOT / "schema" / "drop_optimizations.sql"
         ("drilldown", "borough", {}, VIEW_D),
         ("drilldown", "zone", {"payment_type": 1, "taxi_type": 2}, VIEW_D),
         ("drilldown", "zone", {"date_from": date(2025, 3, 1)}, VIEW_A),
-        ("drilldown", "hour", {"borough": "Manhattan"}, VIEW_D),
-        ("drilldown", "hour", {"date_to": date(2025, 3, 31)}, VIEW_B),
         ("drilldown", "zone", {"rate_code": 1}, VIEW_C),
-        ("drilldown", "hour", {"rate_code": 1}, None),
+        ("pivot", "zone", {"rate_code": 1}, None),
         ("pivot", "zone", {}, VIEW_D),
         ("pivot", "zone", {"date_from": None, "borough": "Manhattan"}, VIEW_D),
         ("pivot", "borough", {"date_from": date(2025, 3, 1)}, VIEW_B),
@@ -76,9 +74,14 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
         )
         assert "warehouse.mv_trip_d" in covered_sql
         uncovered_sql, _ = await build_for_run(
-            connection, "drilldown", "hour", {"rate_code": 1}, original, rewrite
+            connection,
+            "pivot",
+            "zone",
+            {"rate_code": 1},
+            pivot.build_pivot,
+            pivot.build_pivot_rewrite,
         )
-        assert uncovered_sql == original("hour", {"rate_code": 1})[0]
+        assert uncovered_sql == pivot.build_pivot("zone", {"rate_code": 1})[0]
 
         monkeypatch.setenv("MCO1_QUERY_VERSION", "original")
         expected = {
@@ -88,7 +91,6 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
             "rate_share": await rateshare.rateshare(connection, "month", {}),
             "pivot_card": await pivot.pivot(connection, "borough", CARD),
             "pivot_march": await pivot.pivot(connection, "zone", MARCH),
-            "hour": await drilldown.drilldown(connection, "hour", CARD),
             "rate_year": await rateshare.rateshare(connection, "year", CARD),
             "rate_march": await rateshare.rateshare(connection, "month", MARCH),
             "tip": await cardtip.cardtip(connection, "borough_daytype", {}),
@@ -105,7 +107,6 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
         assert await rollup.rollup(connection, "day", {}) == expected["rollup"]
         assert await pivot.pivot(connection, "borough", CARD) == expected["pivot_card"]
         assert await pivot.pivot(connection, "zone", MARCH) == expected["pivot_march"]
-        assert await drilldown.drilldown(connection, "hour", CARD) == expected["hour"]
         assert (
             await rateshare.rateshare(connection, "month", {}) == expected["rate_share"]
         )

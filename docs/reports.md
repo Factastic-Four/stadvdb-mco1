@@ -99,9 +99,9 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 ### 6.1 `drilldown`: trips, average fare and tip % by place (Drill-down)
 
 - **Question:** where do trips happen, what do they cost, and how well do riders tip, at each place level?
-- **Levels:** `borough` (default), then `zone`, then `hour` (pickup hour 0 to 23). `next_level` follows that order. Drill down by adding the clicked value as a filter: `level=zone&borough=Manhattan`, then `level=hour&zone=4`.
+- **Levels:** `borough` (default), then `zone`. `next_level` follows that order, and `zone` has none. Drill down by adding the clicked value as a filter: `level=zone&borough=Manhattan`. Hour belongs to the time hierarchy, so it is not a level here (the `pivot` report shows trips by hour).
 - **Parameters:** all shared parameters (section 2).
-- **Columns:** `label`, `trips`, `avg_fare`, `tip_pct`. `label` is the borough name, the zone name, or the hour number. At level `zone` there is an extra `location_key` column right after `label`: the TLC LocationID of the zone (`-1` for `Not recorded`). Zone names are not unique (for example Corona is 56 and 57), so use `location_key` to identify a zone.
+- **Columns:** `label`, `trips`, `avg_fare`, `tip_pct`. `label` is the borough name, or the zone name. At level `zone` there is an extra `location_key` column right after `label`: the TLC LocationID of the zone (`-1` for `Not recorded`). Zone names are not unique (for example Corona is 56 and 57), so use `location_key` to identify a zone.
 - **Order:** most trips first, then label.
 - **Totals:** `{"trips": <sum of trips>}`.
 - **Notes:** `avg_fare` is `AVG(fare_amount)`, which skips NULL fares (Flex trips), so those trips count in `trips` but not in the average. `tip_pct` is the section 1 formula and is pulled down by cash and Flex trips unless `payment_type` is filtered. Revenue is not shown here.
@@ -109,7 +109,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 ### 6.2 `pivot`: trips by pickup zone and hour (Pivot)
 
 - **Question:** which zones are busy at which hours?
-- **Levels:** `zone` (default) and `borough`. At `borough`, `next_level` is `zone`.
+- **Levels:** `borough` (default) and `zone`. At `borough`, `next_level` is `zone`.
 - **Parameters:** all shared parameters (section 2).
 - **Columns:** `label`, then at level `zone` only `location_key` (the TLC LocationID, `-1` for `Not recorded`), then `h00` to `h23` (trips picked up in that hour, each `COUNT(*) FILTER (WHERE pickup_hour_key = N)`), `total`. An hour with no trips is 0, not missing. Level `borough` has no `location_key`.
 - **Order:** highest `total` first, then label.
@@ -177,7 +177,7 @@ Five reports, each showing one OLAP operation (table in section 7). All five are
 
 | # | Id | Title | OLAP operation | Measures | Status |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| 1 | `drilldown` | Fare and tip by place and hour (borough, zone, hour) | Drill-down | avg fare, tip %, trips | built |
+| 1 | `drilldown` | Fare and tip by place (borough, zone) | Drill-down | avg fare, tip %, trips | built |
 | 2 | `pivot` | Trips by pickup zone and hour (24 hour columns, `COUNT(*) FILTER`) | Pivot | trips | built |
 | 3 | `rollup` | Revenue and trips by year, month, day (`ROLLUP` + `GROUPING()`) | Roll-up | revenue, trips | built |
 | 4 | `cardtip` | Card tipping by borough and weekday/weekend (credit-card slice, borough and date dice, `CUBE(borough, is_weekend)` + `GROUPING()`, one CTE) | Slice, dice, CUBE | trips, tips, tip % | built |

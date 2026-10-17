@@ -17,7 +17,6 @@ VIEWS = (VIEW_A, VIEW_B, VIEW_C, VIEW_D, VIEW_E)
 NEEDS = {
     ("drilldown", "borough"): (False, False),
     ("drilldown", "zone"): (False, False),
-    ("drilldown", "hour"): (True, False),
     ("pivot", "zone"): (True, False),
     ("pivot", "borough"): (True, False),
     ("rollup", "year"): (False, False),

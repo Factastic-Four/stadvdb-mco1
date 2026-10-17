@@ -28,18 +28,18 @@ HOUR_SELECT = ",\n               ".join(
 )
 
 LEVELS = {
+    "borough": {
+        "label": "l.borough",
+        "group_by": "l.borough",
+    },
     "zone": {
         "label": "l.zone",
         "key": "l.location_key",
         "group_by": "l.location_key, l.zone",
     },
-    "borough": {
-        "label": "l.borough",
-        "group_by": "l.borough",
-    },
 }
 
-DEFAULT_LEVEL = "zone"
+DEFAULT_LEVEL = "borough"
 NEXT_LEVEL = {"zone": None, "borough": "zone"}
 
 

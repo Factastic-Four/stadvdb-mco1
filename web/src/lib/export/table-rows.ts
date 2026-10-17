@@ -27,8 +27,7 @@ export function exportTable(
       const value = cells[column.index]
       if (value === null) return ''
       if (format === 'raw') return String(value)
-      const cellFormat = column.name === 'label' && data.level === 'hour' ? 'hour' : column.spec.format
-      return formatCell(value, cellFormat)
+      return formatCell(value, column.spec.format)
     })
     return rowType === null ? values : [ROW_TYPE_LABELS[rowType] ?? 'Detail', ...values]
   })
