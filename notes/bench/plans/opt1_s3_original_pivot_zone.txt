@@ -34,44 +34,44 @@
         ORDER BY total DESC, label
     
 
-Sort  (cost=3341330.13..3341330.80 rows=266 width=218) (actual time=6076.059..6081.090 rows=262 loops=1)
+Sort  (cost=3341330.13..3341330.80 rows=266 width=218) (actual time=6758.636..6764.042 rows=262 loops=1)
   Sort Key: (count(*)) DESC, l.zone
   Sort Method: quicksort  Memory: 87kB
-  Buffers: shared hit=18632 read=757340
-  ->  Finalize GroupAggregate  (cost=3341220.11..3341319.42 rows=266 width=218) (actual time=6075.393..6080.934 rows=262 loops=1)
+  Buffers: shared hit=18551 read=757421
+  ->  Finalize GroupAggregate  (cost=3341220.11..3341319.42 rows=266 width=218) (actual time=6757.961..6763.791 rows=262 loops=1)
         Group Key: l.location_key
-        Buffers: shared hit=18632 read=757340
-        ->  Gather Merge  (cost=3341220.11..3341282.18 rows=532 width=218) (actual time=6075.362..6080.521 rows=786 loops=1)
+        Buffers: shared hit=18551 read=757421
+        ->  Gather Merge  (cost=3341220.11..3341282.18 rows=532 width=218) (actual time=6757.928..6763.443 rows=785 loops=1)
               Workers Planned: 2
               Workers Launched: 2
-              Buffers: shared hit=18632 read=757340
-              ->  Sort  (cost=3340220.09..3340220.75 rows=266 width=218) (actual time=6062.685..6062.703 rows=262 loops=3)
+              Buffers: shared hit=18551 read=757421
+              ->  Sort  (cost=3340220.09..3340220.75 rows=266 width=218) (actual time=6744.793..6744.814 rows=262 loops=3)
                     Sort Key: l.location_key
                     Sort Method: quicksort  Memory: 87kB
-                    Buffers: shared hit=18632 read=757340
+                    Buffers: shared hit=18551 read=757421
                     Worker 0:  Sort Method: quicksort  Memory: 87kB
                     Worker 1:  Sort Method: quicksort  Memory: 87kB
-                    ->  Partial HashAggregate  (cost=3340206.71..3340209.37 rows=266 width=218) (actual time=6062.513..6062.574 rows=262 loops=3)
+                    ->  Partial HashAggregate  (cost=3340206.71..3340209.37 rows=266 width=218) (actual time=6744.600..6744.671 rows=262 loops=3)
                           Group Key: l.location_key
                           Batches: 1  Memory Usage: 285kB
-                          Buffers: shared hit=18618 read=757340
+                          Buffers: shared hit=18537 read=757421
                           Worker 0:  Batches: 1  Memory Usage: 285kB
                           Worker 1:  Batches: 1  Memory Usage: 285kB
-                          ->  Hash Join  (cost=10.98..1011892.71 rows=18626512 width=20) (actual time=171.334..3462.560 rows=14899068 loops=3)
+                          ->  Hash Join  (cost=10.98..1011892.71 rows=18626512 width=20) (actual time=185.213..3883.425 rows=14899068 loops=3)
                                 Hash Cond: (f.pickup_location_key = l.location_key)
-                                Buffers: shared hit=18618 read=757340
-                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=4) (actual time=0.032..1256.782 rows=14899068 loops=3)
-                                      Buffers: shared hit=18603 read=757340
-                                ->  Hash  (cost=7.66..7.66 rows=266 width=18) (actual time=171.284..171.285 rows=266 loops=3)
+                                Buffers: shared hit=18537 read=757421
+                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=4) (actual time=0.007..1439.791 rows=14899068 loops=3)
+                                      Buffers: shared hit=18522 read=757421
+                                ->  Hash  (cost=7.66..7.66 rows=266 width=18) (actual time=185.187..185.188 rows=266 loops=3)
                                       Buckets: 1024  Batches: 1  Memory Usage: 22kB
                                       Buffers: shared hit=15
-                                      ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=171.191..171.229 rows=266 loops=3)
+                                      ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=185.107..185.136 rows=266 loops=3)
                                             Buffers: shared hit=15
 Planning:
-  Buffers: shared hit=13 read=1
-Planning Time: 0.315 ms
+  Buffers: shared hit=14
+Planning Time: 0.263 ms
 JIT:
   Functions: 48
   Options: Inlining true, Optimization true, Expressions true, Deforming true
-  Timing: Generation 4.152 ms, Inlining 92.401 ms, Optimization 210.688 ms, Emission 210.566 ms, Total 517.807 ms
-Execution Time: 6082.834 ms
+  Timing: Generation 4.288 ms, Inlining 95.746 ms, Optimization 229.704 ms, Emission 229.956 ms, Total 559.693 ms
+Execution Time: 6765.877 ms

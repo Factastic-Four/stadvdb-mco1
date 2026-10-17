@@ -8,7 +8,7 @@ hits both alike. Nothing here runs on its own: you start it.
 | :-- | :-- | :-- |
 | 1 | `rewrite` | Group `fact_trip` by its keys first, join the dimensions to that small result |
 | 2 | `index` | The rewrite plus two covering indexes (`schema/optimizations.sql`) |
-| 3 | `mv` | The rewrite reading summary tables A, B, C and D (`schema/summary_tables.sql`; D is B without the date and serves drilldown and pivot when no date filter is set), falling back to the original when a table is missing or a filter is not covered |
+| 3 | `mv` | The rewrite reading summary tables A to E (`schema/summary_tables.sql`; D is B without the date and serves drilldown and pivot, E is C at month grain with the weekend flag and serves rate_share and cardtip, both when no date filter is set), falling back to the original when a table is missing or a filter is not covered |
 
 Filter sets (all stages): none; `borough=Manhattan;payment_type=1`;
 `borough=Manhattan` with `2025-03-01` to `2025-03-31`. Each query gets 1 warm-up and
@@ -111,7 +111,7 @@ measured.
 1. Stage 1: EXCEPT proof, interleaved bench (original, rewrite), plans.
 2. Stage 2: build the indexes (timed, sizes saved), EXCEPT proof, interleaved bench
    (original, index), plans.
-3. Stage 3: build summary tables A, B, C one at a time (timed, sizes and row counts
+3. Stage 3: build summary tables A to E one at a time (timed, sizes and row counts
    saved), EXCEPT proof, interleaved bench (original, mv), plans. Safeguard: A is
    built first and its row count printed. If B then has more than 15,000,000 rows,
    the run stops with exit code 2 before building C, and prints what to drop from B

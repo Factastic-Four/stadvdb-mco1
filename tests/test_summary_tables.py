@@ -2,12 +2,13 @@ from datetime import date
 
 import pytest
 
-from mco1.api.queries import drilldown, pivot, rateshare, rollup
+from mco1.api.queries import cardtip, drilldown, pivot, rateshare, rollup
 from mco1.api.queries.summary import (
     VIEW_A,
     VIEW_B,
     VIEW_C,
     VIEW_D,
+    VIEW_E,
     build_for_run,
     choose_static,
 )
@@ -35,8 +36,12 @@ DROP_FILE = ROOT / "schema" / "drop_optimizations.sql"
         ("pivot", "borough", {"rate_code": 1}, None),
         ("rollup", "day", {"vendor": 1}, VIEW_A),
         ("rollup", "month", {"rate_code": 2}, VIEW_C),
-        ("cardtip", "borough_daytype", {"borough": "Manhattan"}, VIEW_A),
-        ("rate_share", "month", {"payment_type": 1}, VIEW_C),
+        ("cardtip", "borough_daytype", {"borough": "Manhattan"}, VIEW_E),
+        ("cardtip", "borough_daytype", {"taxi_type": 2}, VIEW_E),
+        ("cardtip", "borough_daytype", {"date_from": date(2025, 3, 1)}, VIEW_A),
+        ("rate_share", "month", {"payment_type": 1}, VIEW_E),
+        ("rate_share", "year", {}, VIEW_E),
+        ("rate_share", "month", {"date_to": date(2025, 3, 31)}, VIEW_C),
     ],
 )
 def test_given_report_level_and_filters_when_choosing_then_the_covering_table(
@@ -84,6 +89,13 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
             "pivot_card": await pivot.pivot(connection, "borough", CARD),
             "pivot_march": await pivot.pivot(connection, "zone", MARCH),
             "hour": await drilldown.drilldown(connection, "hour", CARD),
+            "rate_year": await rateshare.rateshare(connection, "year", CARD),
+            "rate_march": await rateshare.rateshare(connection, "month", MARCH),
+            "tip": await cardtip.cardtip(connection, "borough_daytype", {}),
+            "tip_borough": await cardtip.cardtip(
+                connection, "borough_daytype", {"borough": "Manhattan"}
+            ),
+            "tip_march": await cardtip.cardtip(connection, "borough_daytype", MARCH),
         }
         monkeypatch.setenv("MCO1_QUERY_VERSION", "mv")
         assert (
@@ -97,3 +109,41 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
         assert (
             await rateshare.rateshare(connection, "month", {}) == expected["rate_share"]
         )
+        assert (
+            await rateshare.rateshare(connection, "year", CARD) == expected["rate_year"]
+        )
+        assert (
+            await rateshare.rateshare(connection, "month", MARCH)
+            == expected["rate_march"]
+        )
+        assert (
+            await cardtip.cardtip(connection, "borough_daytype", {}) == expected["tip"]
+        )
+        assert (
+            await cardtip.cardtip(
+                connection, "borough_daytype", {"borough": "Manhattan"}
+            )
+            == expected["tip_borough"]
+        )
+        assert (
+            await cardtip.cardtip(connection, "borough_daytype", MARCH)
+            == expected["tip_march"]
+        )
+        rate_sql, _ = await build_for_run(
+            connection,
+            "rate_share",
+            "month",
+            {},
+            rateshare.build_rateshare,
+            rateshare.build_rateshare_rewrite,
+        )
+        assert "warehouse.mv_trip_e" in rate_sql
+        tip_sql, _ = await build_for_run(
+            connection,
+            "cardtip",
+            "borough_daytype",
+            {},
+            cardtip.build_cardtip,
+            cardtip.build_cardtip_rewrite,
+        )
+        assert "warehouse.mv_trip_e" in tip_sql

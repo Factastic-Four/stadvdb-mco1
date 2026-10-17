@@ -37,55 +37,55 @@
     ORDER BY GROUPING(borough), borough, GROUPING(is_weekend), is_weekend
 
 
-Sort  (cost=1048713.30..1048713.33 rows=11 width=209) (actual time=17110.208..17116.153 rows=27 loops=1)
+Sort  (cost=1048713.30..1048713.33 rows=11 width=209) (actual time=17881.625..17885.683 rows=27 loops=1)
   Sort Key: (GROUPING((COALESCE(l.borough, 'Not recorded'::character varying)))), (CASE WHEN (GROUPING((COALESCE(l.borough, 'Not recorded'::character varying))) = 1) THEN 'All boroughs'::character varying ELSE (COALESCE(l.borough, 'Not recorded'::character varying)) END), (GROUPING(d.is_weekend)), d.is_weekend
   Sort Method: quicksort  Memory: 27kB
-  Buffers: shared hit=18555 read=757564
-  ->  MixedAggregate  (cost=1041.64..1048713.11 rows=11 width=209) (actual time=17110.105..17116.068 rows=27 loops=1)
+  Buffers: shared hit=18474 read=757645
+  ->  MixedAggregate  (cost=1041.64..1048713.11 rows=11 width=209) (actual time=17881.523..17885.599 rows=27 loops=1)
         Hash Key: (COALESCE(l.borough, 'Not recorded'::character varying)), d.is_weekend
         Hash Key: (COALESCE(l.borough, 'Not recorded'::character varying))
         Hash Key: d.is_weekend
         Group Key: ()
         Filter: (count(*) > 0)
         Batches: 1  Memory Usage: 72kB
-        Buffers: shared hit=18544 read=757564
-        ->  Gather  (cost=1041.64..1036791.25 rows=238419 width=44) (actual time=292.442..2136.956 rows=30742213 loops=1)
+        Buffers: shared hit=18463 read=757645
+        ->  Gather  (cost=1041.64..1036791.25 rows=238419 width=44) (actual time=305.248..2241.829 rows=30742213 loops=1)
               Workers Planned: 2
               Workers Launched: 2
-              Buffers: shared hit=18544 read=757564
-              ->  Hash Join  (cost=41.65..1011949.35 rows=99341 width=44) (actual time=233.555..6284.150 rows=10247404 loops=3)
+              Buffers: shared hit=18463 read=757645
+              ->  Hash Join  (cost=41.65..1011949.35 rows=99341 width=44) (actual time=249.979..6773.454 rows=10247404 loops=3)
                     Hash Cond: (f.pickup_date_key = d.date_key)
-                    Buffers: shared hit=18544 read=757564
-                    ->  Hash Join  (cost=30.41..1011674.33 rows=99341 width=47) (actual time=0.210..4785.130 rows=10247404 loops=3)
+                    Buffers: shared hit=18463 read=757645
+                    ->  Hash Join  (cost=30.41..1011674.33 rows=99341 width=47) (actual time=0.173..5181.762 rows=10247404 loops=3)
                           Hash Cond: (f.pickup_location_key = l.location_key)
-                          Buffers: shared hit=18419 read=757564
-                          ->  Hash Join  (cost=19.43..1011398.43 rows=99341 width=17) (actual time=0.076..3508.694 rows=10247404 loops=3)
+                          Buffers: shared hit=18338 read=757645
+                          ->  Hash Join  (cost=19.43..1011398.43 rows=99341 width=17) (actual time=0.052..3792.645 rows=10247404 loops=3)
                                 Hash Cond: (f.payment_type_key = p.payment_type_key)
-                                Buffers: shared hit=18382 read=757564
-                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=19) (actual time=0.044..1379.638 rows=14899068 loops=3)
-                                      Buffers: shared hit=18379 read=757564
-                                ->  Hash  (cost=19.38..19.38 rows=4 width=2) (actual time=0.022..0.022 rows=1 loops=3)
+                                Buffers: shared hit=18301 read=757645
+                                ->  Parallel Seq Scan on fact_trip f  (cost=0.00..962208.12 rows=18626512 width=19) (actual time=0.020..1527.986 rows=14899068 loops=3)
+                                      Buffers: shared hit=18298 read=757645
+                                ->  Hash  (cost=19.38..19.38 rows=4 width=2) (actual time=0.022..0.023 rows=1 loops=3)
                                       Buckets: 1024  Batches: 1  Memory Usage: 9kB
                                       Buffers: shared hit=3
-                                      ->  Seq Scan on dim_payment_type p  (cost=0.00..19.38 rows=4 width=2) (actual time=0.018..0.019 rows=1 loops=3)
+                                      ->  Seq Scan on dim_payment_type p  (cost=0.00..19.38 rows=4 width=2) (actual time=0.019..0.020 rows=1 loops=3)
                                             Filter: ((payment_type_name)::text = 'Credit card'::text)
                                             Rows Removed by Filter: 7
                                             Buffers: shared hit=3
-                          ->  Hash  (cost=7.66..7.66 rows=266 width=34) (actual time=0.086..0.086 rows=266 loops=3)
+                          ->  Hash  (cost=7.66..7.66 rows=266 width=34) (actual time=0.077..0.078 rows=266 loops=3)
                                 Buckets: 1024  Batches: 1  Memory Usage: 20kB
                                 Buffers: shared hit=15
-                                ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=34) (actual time=0.022..0.058 rows=266 loops=3)
+                                ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=34) (actual time=0.026..0.048 rows=266 loops=3)
                                       Buffers: shared hit=15
-                    ->  Hash  (cost=6.66..6.66 rows=366 width=5) (actual time=233.255..233.255 rows=366 loops=3)
+                    ->  Hash  (cost=6.66..6.66 rows=366 width=5) (actual time=249.721..249.722 rows=366 loops=3)
                           Buckets: 1024  Batches: 1  Memory Usage: 23kB
                           Buffers: shared hit=9
-                          ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=5) (actual time=233.147..233.197 rows=366 loops=3)
+                          ->  Seq Scan on dim_date d  (cost=0.00..6.66 rows=366 width=5) (actual time=249.615..249.661 rows=366 loops=3)
                                 Buffers: shared hit=9
 Planning:
   Buffers: shared hit=338 read=12
-Planning Time: 1.330 ms
+Planning Time: 1.339 ms
 JIT:
   Functions: 93
   Options: Inlining true, Optimization true, Expressions true, Deforming true
-  Timing: Generation 3.811 ms, Inlining 147.674 ms, Optimization 325.232 ms, Emission 226.597 ms, Total 703.314 ms
-Execution Time: 17131.700 ms
+  Timing: Generation 3.835 ms, Inlining 156.425 ms, Optimization 352.790 ms, Emission 239.692 ms, Total 752.742 ms
+Execution Time: 17901.253 ms

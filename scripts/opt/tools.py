@@ -29,7 +29,7 @@ ENV_CHECK = BENCH / "opt1_env_check.json"
 ALLOWED_CONTAINERS = {"mco1-db"}
 DEV_PORTS = (5173, 5174, 8000)
 INDEXES = ("ix_fact_trip_pivot", "ix_fact_trip_rollup")
-VIEWS = ("mv_trip_a", "mv_trip_b", "mv_trip_c", "mv_trip_d")
+VIEWS = ("mv_trip_a", "mv_trip_b", "mv_trip_c", "mv_trip_d", "mv_trip_e")
 BASELINE_SETTINGS = {
     "shared_buffers": "256MB",
     "work_mem": "4MB",
@@ -259,7 +259,8 @@ def stop_for_large_b(connection: psycopg.Connection, rows_a: int, rows_b: int) -
         "would no longer be covered by B, so those requests fall back to the original."
     )
     print(
-        "  mv_trip_b is left built so you can inspect it. mv_trip_c and mv_trip_d were not built."
+        "  mv_trip_b is left built so you can inspect it. "
+        "mv_trip_c, mv_trip_d and mv_trip_e were not built."
     )
 
 

@@ -10,7 +10,8 @@ VIEW_A = "warehouse.mv_trip_a"
 VIEW_B = "warehouse.mv_trip_b"
 VIEW_C = "warehouse.mv_trip_c"
 VIEW_D = "warehouse.mv_trip_d"
-VIEWS = (VIEW_A, VIEW_B, VIEW_C, VIEW_D)
+VIEW_E = "warehouse.mv_trip_e"
+VIEWS = (VIEW_A, VIEW_B, VIEW_C, VIEW_D, VIEW_E)
 
 # (needs the pickup hour, needs the rate code) for each report and level.
 NEEDS = {
@@ -28,6 +29,7 @@ NEEDS = {
 }
 
 DATE_FREE_REPORTS = ("drilldown", "pivot")
+MONTH_GRAIN_REPORTS = ("rate_share", "cardtip")
 
 Builder = Callable[..., tuple[str, dict]]
 
@@ -38,13 +40,17 @@ def choose_static(report: str, level: str, filters: dict | None) -> str | None:
     A has date, zone, payment type, vendor and taxi type. B adds the pickup hour,
     C adds the rate code. Nothing has both, so hour plus rate code is not covered.
     D is B without the date, the smallest table: it serves the reports that never
-    group by date (drilldown and pivot) when no date filter is set.
+    group by date (drilldown and pivot) when no date filter is set. E is C at month
+    grain with the weekend flag: it serves rate_share and cardtip, which only need
+    the year and month or the weekday/weekend split, when no date filter is set.
     """
     needs_hour, needs_rate_code = NEEDS[(report, level)]
     given = {name for name, value in (filters or {}).items() if value is not None}
     needs_rate_code = needs_rate_code or "rate_code" in given
     if needs_hour and needs_rate_code:
         return None
+    if report in MONTH_GRAIN_REPORTS and not given.intersection(DATE_FILTERS):
+        return VIEW_E
     if (
         report in DATE_FREE_REPORTS
         and not needs_rate_code

@@ -10,7 +10,7 @@ from mco1.api.queries.common import (
     check_level,
     split_where,
 )
-from mco1.api.queries.summary import build_for_run, build_static
+from mco1.api.queries.summary import VIEW_E, build_for_run, build_static
 
 COLUMNS = ["borough", "period", "rate_code", "trips", "share", "avg_fare"]
 FILTERS = ("date_from", "date_to", "borough", "payment_type", "vendor", "taxi_type")
@@ -82,6 +82,11 @@ SUMMARY_PERIOD = {
     "year": "g.year::text",
 }
 SUMMARY_PERIOD_COLUMNS = {"month": "g.year, g.month", "year": "g.year"}
+# mv_trip_e already holds the year and month, so no dim_date join is needed.
+MONTH_GRAIN_COLUMNS = {
+    "month": "f.pickup_year AS year, f.pickup_month AS month",
+    "year": "f.pickup_year AS year",
+}
 BOROUGH_KEYS = """f.pickup_location_key IN (
                 SELECT b.location_key
                 FROM warehouse.dim_location AS b
@@ -98,7 +103,15 @@ def build_rateshare_summary(
         joiner = "AND" if fact_where else "WHERE"
         fact_where = f"{fact_where} {joiner} {BOROUGH_KEYS}"
     period_columns = SUMMARY_PERIOD_COLUMNS[level]
-    inner_columns = LEVELS[level]["period_columns"]
+    if source.table == VIEW_E:
+        inner_columns = MONTH_GRAIN_COLUMNS[level]
+        date_join = ""
+    else:
+        inner_columns = LEVELS[level]["period_columns"]
+        date_join = "JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key"
+    group_columns = ", ".join(
+        column.split(" AS ")[0] for column in inner_columns.split(", ")
+    )
     query = f"""
         WITH g AS (
             SELECT f.pickup_location_key,
@@ -108,9 +121,9 @@ def build_rateshare_summary(
                    {source.fare_sum} AS fare_sum,
                    {source.fare_count} AS fare_count
             FROM {source.table} AS f
-            JOIN warehouse.dim_date AS d ON d.date_key = f.pickup_date_key
+            {date_join}
             {fact_where}
-            GROUP BY f.pickup_location_key, f.rate_code_key, {inner_columns}
+            GROUP BY f.pickup_location_key, f.rate_code_key, {group_columns}
         )
         SELECT l.borough AS borough,
                {SUMMARY_PERIOD[level]} AS period,

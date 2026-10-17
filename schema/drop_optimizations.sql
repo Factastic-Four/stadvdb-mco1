@@ -1,3 +1,4 @@
+DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_e;
 DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_d;
 DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_a;
 DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_b;

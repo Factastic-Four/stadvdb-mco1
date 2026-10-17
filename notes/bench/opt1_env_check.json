@@ -9,7 +9,7 @@
     "model": "AMD Ryzen 7 5800HS with Radeon Graphics",
     "logical_cores": 16
   },
-  "ram_bytes": 16127578112,
+  "ram_bytes": 16127598592,
   "ram_gib": 15.02,
   "disk": "nvme ssd (/dev/nvme0n1p2)",
   "python": "3.13.14",
@@ -17,7 +17,7 @@
     "server_version": "29.7.2",
     "docker_desktop": true,
     "operating_system": "Docker Desktop",
-    "memory_total_bytes": 15725842432,
+    "memory_total_bytes": 15725850624,
     "memory_total_gib": 14.65,
     "memory_total_meaning": "the Docker Desktop VM memory cap",
     "cpus": 16,
@@ -43,8 +43,10 @@
     },
     "fact_trip_rows": 44697203
   },
-  "dev_ports_listening": [],
+  "dev_ports_listening": [
+    8000
+  ],
   "settings_differ_from_baseline": [],
   "settings_override_used": false,
-  "checked_at": "2026-10-16T22:10:47"
+  "checked_at": "2026-10-17T09:34:10"
 }

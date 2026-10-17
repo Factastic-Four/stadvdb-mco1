@@ -1,12 +1,20 @@
 {
   "steps": [
     {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_e",
+      "seconds": 0.0
+    },
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_d",
+      "seconds": 0.0
+    },
+    {
       "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_a",
       "seconds": 0.0
     },
     {
       "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_a AS",
-      "seconds": 26.82
+      "seconds": 21.5
     },
     {
       "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_b",
@@ -14,7 +22,7 @@
     },
     {
       "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_b AS",
-      "seconds": 29.08
+      "seconds": 37.08
     },
     {
       "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_c",
@@ -22,19 +30,43 @@
     },
     {
       "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_c AS",
-      "seconds": 19.1
+      "seconds": 25.38
+    },
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_d",
+      "seconds": 0.0
+    },
+    {
+      "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_d AS",
+      "seconds": 2.22
+    },
+    {
+      "statement": "DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_e",
+      "seconds": 0.0
+    },
+    {
+      "statement": "CREATE MATERIALIZED VIEW warehouse.mv_trip_e AS",
+      "seconds": 1.22
     },
     {
       "statement": "ANALYZE warehouse.mv_trip_a",
-      "seconds": 0.16
+      "seconds": 0.14
     },
     {
       "statement": "ANALYZE warehouse.mv_trip_b",
-      "seconds": 0.38
+      "seconds": 0.87
     },
     {
       "statement": "ANALYZE warehouse.mv_trip_c",
       "seconds": 0.14
+    },
+    {
+      "statement": "ANALYZE warehouse.mv_trip_d",
+      "seconds": 0.09
+    },
+    {
+      "statement": "ANALYZE warehouse.mv_trip_e",
+      "seconds": 0.1
     }
   ],
   "view_sizes": {
@@ -52,6 +84,16 @@
       "bytes": 66068480,
       "pretty": "63 MB",
       "rows": 712160
+    },
+    "mv_trip_d": {
+      "bytes": 5251072,
+      "pretty": "5128 kB",
+      "rows": 52036
+    },
+    "mv_trip_e": {
+      "bytes": 8396800,
+      "pretty": "8200 kB",
+      "rows": 96479
     }
   },
   "fact_trip": {

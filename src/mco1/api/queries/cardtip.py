@@ -10,7 +10,7 @@ from mco1.api.queries.common import (
     check_level,
     split_where,
 )
-from mco1.api.queries.summary import build_for_run, build_static
+from mco1.api.queries.summary import VIEW_E, build_for_run, build_static
 
 CARD_PAYMENT_NAME = "Credit card"
 NOT_RECORDED = "Not recorded"
@@ -86,26 +86,25 @@ async def cardtip(
 
 REWRITE_QUERY = """
     WITH card AS (
-        SELECT f.pickup_date_key,
-               f.pickup_location_key,
+        SELECT {card_columns},
                {trips} AS trips,
                {tip_sum} AS tip_sum,
                {base_sum} AS base_sum
         FROM {table} AS f
         {fact_where}
-        GROUP BY f.pickup_date_key, f.pickup_location_key
+        GROUP BY {card_columns}
     ),
     card_trips AS (
         SELECT COALESCE(l.borough, %(not_recorded)s) AS borough,
-               d.is_weekend,
+               {weekend} AS is_weekend,
                SUM(c.trips) AS trips,
                SUM(c.tip_sum) AS tip_sum,
                SUM(c.base_sum) AS base_sum
         FROM card AS c
         JOIN warehouse.dim_location AS l ON l.location_key = c.pickup_location_key
-        JOIN warehouse.dim_date AS d ON d.date_key = c.pickup_date_key
+        {date_join}
         {dimension_where}
-        GROUP BY COALESCE(l.borough, %(not_recorded)s), d.is_weekend
+        GROUP BY COALESCE(l.borough, %(not_recorded)s), {weekend}
     )
     SELECT CASE GROUPING(borough, is_weekend)
                WHEN 0 THEN 'borough_daytype'
@@ -129,6 +128,19 @@ REWRITE_QUERY = """
     ORDER BY GROUPING(borough), borough, GROUPING(is_weekend), is_weekend
 """
 
+# Daily summary tables and the fact table need dim_date for the weekend flag.
+# mv_trip_e already holds it, at month grain, so it needs no date join.
+DATE_GRAIN = {
+    "card_columns": "f.pickup_date_key, f.pickup_location_key",
+    "weekend": "d.is_weekend",
+    "date_join": "JOIN warehouse.dim_date AS d ON d.date_key = c.pickup_date_key",
+}
+MONTH_GRAIN = {
+    "card_columns": "f.is_weekend, f.pickup_location_key",
+    "weekend": "c.is_weekend",
+    "date_join": "",
+}
+
 CARD_CLAUSE = """f.payment_type_key IN (
             SELECT payment_type_key
             FROM warehouse.dim_payment_type
@@ -145,7 +157,9 @@ def build_cardtip_rewrite(
         f"{fact_where} AND {CARD_CLAUSE}" if fact_where else f"WHERE {CARD_CLAUSE}"
     )
     parameters |= {"card_name": CARD_PAYMENT_NAME, "not_recorded": NOT_RECORDED}
+    grain = MONTH_GRAIN if source.table == VIEW_E else DATE_GRAIN
     query = REWRITE_QUERY.format(
+        **grain,
         fact_where=fact_where,
         dimension_where=dimension_where,
         table=source.table,

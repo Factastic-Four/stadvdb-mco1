@@ -129,6 +129,7 @@ def test_given_data_when_optimizing_then_indexes_and_views_exist_then_drop_remov
             "mv_trip_b": True,
             "mv_trip_c": True,
             "mv_trip_d": True,
+            "mv_trip_e": True,
         }
         assert trips == (TINY_ROWS,)
 

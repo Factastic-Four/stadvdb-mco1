@@ -7,7 +7,7 @@
                    SUM(f.fare_count) AS fare_count,
                    SUM(f.tip_sum) AS tip_sum,
                    SUM(f.base_sum) AS base_sum
-            FROM warehouse.mv_trip_a AS f
+            FROM warehouse.mv_trip_d AS f
             
             GROUP BY f.pickup_location_key
         )
@@ -25,44 +25,34 @@
         ORDER BY trips DESC, label
     
 
-Sort  (cost=11684.84..11685.48 rows=257 width=90) (actual time=56.278..57.749 rows=262 loops=1)
-  Sort Key: ((sum((sum(f.trips))))::bigint) DESC, l.zone
+Sort  (cost=1997.83..1998.48 rows=262 width=90) (actual time=16.520..16.531 rows=262 loops=1)
+  Sort Key: ((sum(g.trips))::bigint) DESC, l.zone
   Sort Method: quicksort  Memory: 42kB
-  Buffers: shared hit=5523
-  ->  GroupAggregate  (cost=11572.77..11674.55 rows=257 width=90) (actual time=54.631..57.678 rows=262 loops=1)
+  Buffers: shared hit=645
+  ->  GroupAggregate  (cost=1971.58..1987.30 rows=262 width=90) (actual time=16.062..16.462 rows=262 loops=1)
         Group Key: l.location_key
-        Buffers: shared hit=5523
-        ->  Merge Join  (cost=11572.77..11659.77 rows=257 width=178) (actual time=54.617..57.193 rows=262 loops=1)
-              Merge Cond: (f.pickup_location_key = l.location_key)
-              Buffers: shared hit=5523
-              ->  Finalize GroupAggregate  (cost=11554.40..11634.29 rows=257 width=162) (actual time=54.544..57.023 rows=262 loops=1)
-                    Group Key: f.pickup_location_key
-                    Buffers: shared hit=5518
-                    ->  Gather Merge  (cost=11554.40..11614.37 rows=514 width=162) (actual time=54.533..56.128 rows=786 loops=1)
-                          Workers Planned: 2
-                          Workers Launched: 2
-                          Buffers: shared hit=5518
-                          ->  Sort  (cost=10554.37..10555.02 rows=257 width=162) (actual time=52.488..52.504 rows=262 loops=3)
-                                Sort Key: f.pickup_location_key
-                                Sort Method: quicksort  Memory: 97kB
-                                Buffers: shared hit=5518
-                                Worker 0:  Sort Method: quicksort  Memory: 97kB
-                                Worker 1:  Sort Method: quicksort  Memory: 97kB
-                                ->  Partial HashAggregate  (cost=10538.31..10544.09 rows=257 width=162) (actual time=52.238..52.383 rows=262 loops=3)
+        Buffers: shared hit=645
+        ->  Sort  (cost=1971.58..1972.24 rows=262 width=178) (actual time=16.055..16.066 rows=262 loops=1)
+              Sort Key: l.location_key
+              Sort Method: quicksort  Memory: 46kB
+              Buffers: shared hit=645
+              ->  Hash Join  (cost=1952.69..1961.06 rows=262 width=178) (actual time=15.957..16.012 rows=262 loops=1)
+                    Hash Cond: (l.location_key = g.pickup_location_key)
+                    Buffers: shared hit=645
+                    ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=0.004..0.018 rows=266 loops=1)
+                          Buffers: shared hit=5
+                    ->  Hash  (cost=1949.41..1949.41 rows=262 width=162) (actual time=15.947..15.948 rows=262 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 27kB
+                          Buffers: shared hit=640
+                          ->  Subquery Scan on g  (cost=1940.90..1949.41 rows=262 width=162) (actual time=15.781..15.915 rows=262 loops=1)
+                                Buffers: shared hit=640
+                                ->  HashAggregate  (cost=1940.90..1946.80 rows=262 width=162) (actual time=15.780..15.894 rows=262 loops=1)
                                       Group Key: f.pickup_location_key
                                       Batches: 1  Memory Usage: 541kB
-                                      Buffers: shared hit=5504
-                                      Worker 0:  Batches: 1  Memory Usage: 541kB
-                                      Worker 1:  Batches: 1  Memory Usage: 541kB
-                                      ->  Parallel Seq Scan on mv_trip_a f  (cost=0.00..7517.73 rows=201372 width=34) (actual time=0.007..10.011 rows=161098 loops=3)
-                                            Buffers: shared hit=5504
-              ->  Sort  (cost=18.37..19.04 rows=266 width=18) (actual time=0.069..0.085 rows=266 loops=1)
-                    Sort Key: l.location_key
-                    Sort Method: quicksort  Memory: 37kB
-                    Buffers: shared hit=5
-                    ->  Seq Scan on dim_location l  (cost=0.00..7.66 rows=266 width=18) (actual time=0.006..0.029 rows=266 loops=1)
-                          Buffers: shared hit=5
+                                      Buffers: shared hit=640
+                                      ->  Seq Scan on mv_trip_d f  (cost=0.00..1160.36 rows=52036 width=36) (actual time=0.002..2.746 rows=52036 loops=1)
+                                            Buffers: shared hit=640
 Planning:
-  Buffers: shared hit=8
-Planning Time: 0.182 ms
-Execution Time: 57.799 ms
+  Buffers: shared hit=14
+Planning Time: 0.166 ms
+Execution Time: 16.572 ms
