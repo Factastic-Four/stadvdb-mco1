@@ -124,7 +124,12 @@ def test_given_data_when_optimizing_then_indexes_and_views_exist_then_drop_remov
         }
         trips = conn.execute("SELECT sum(trips) FROM warehouse.mv_trip_a").fetchone()
         assert {"ix_fact_trip_pivot", "ix_fact_trip_rollup"} <= indexes
-        assert views == {"mv_trip_a": True, "mv_trip_b": True, "mv_trip_c": True}
+        assert views == {
+            "mv_trip_a": True,
+            "mv_trip_b": True,
+            "mv_trip_c": True,
+            "mv_trip_d": True,
+        }
         assert trips == (TINY_ROWS,)
 
         drop = setup.ROOT / "schema" / "drop_optimizations.sql"

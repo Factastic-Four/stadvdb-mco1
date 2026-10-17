@@ -3,13 +3,14 @@ from collections.abc import Callable
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
-from mco1.api.queries.common import Source, view_source
+from mco1.api.queries.common import DATE_FILTERS, Source, view_source
 from mco1.config import query_version
 
 VIEW_A = "warehouse.mv_trip_a"
 VIEW_B = "warehouse.mv_trip_b"
 VIEW_C = "warehouse.mv_trip_c"
-VIEWS = (VIEW_A, VIEW_B, VIEW_C)
+VIEW_D = "warehouse.mv_trip_d"
+VIEWS = (VIEW_A, VIEW_B, VIEW_C, VIEW_D)
 
 # (needs the pickup hour, needs the rate code) for each report and level.
 NEEDS = {
@@ -26,6 +27,8 @@ NEEDS = {
     ("rate_share", "month"): (False, True),
 }
 
+DATE_FREE_REPORTS = ("drilldown", "pivot")
+
 Builder = Callable[..., tuple[str, dict]]
 
 
@@ -34,11 +37,20 @@ def choose_static(report: str, level: str, filters: dict | None) -> str | None:
 
     A has date, zone, payment type, vendor and taxi type. B adds the pickup hour,
     C adds the rate code. Nothing has both, so hour plus rate code is not covered.
+    D is B without the date, the smallest table: it serves the reports that never
+    group by date (drilldown and pivot) when no date filter is set.
     """
     needs_hour, needs_rate_code = NEEDS[(report, level)]
-    needs_rate_code = needs_rate_code or "rate_code" in (filters or {})
+    given = {name for name, value in (filters or {}).items() if value is not None}
+    needs_rate_code = needs_rate_code or "rate_code" in given
     if needs_hour and needs_rate_code:
         return None
+    if (
+        report in DATE_FREE_REPORTS
+        and not needs_rate_code
+        and not given.intersection(DATE_FILTERS)
+    ):
+        return VIEW_D
     if needs_hour:
         return VIEW_B
     if needs_rate_code:

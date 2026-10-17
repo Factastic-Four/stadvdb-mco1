@@ -32,11 +32,16 @@ def existing_views(url: str) -> set[str]:
     return {row[0] for row in rows}
 
 
-def test_given_small_b_when_building_views_then_all_three_exist(tiny_database, capsys):
+def test_given_small_b_when_building_views_then_all_four_exist(tiny_database, capsys):
     code = tools.build_views()
 
     assert code == 0
-    assert existing_views(tiny_database) == {"mv_trip_a", "mv_trip_b", "mv_trip_c"}
+    assert existing_views(tiny_database) == {
+        "mv_trip_a",
+        "mv_trip_b",
+        "mv_trip_c",
+        "mv_trip_d",
+    }
     assert "mv_trip_a:" in capsys.readouterr().out
 
 
@@ -52,7 +57,7 @@ def test_given_b_over_the_limit_when_building_views_then_it_stops_before_c(
     assert existing_views(tiny_database) == {"mv_trip_a", "mv_trip_b"}
     assert "STOP: mv_trip_b has" in output
     assert "drop vendor_key from B first" in output
-    assert "mv_trip_c was not built" in output
+    assert "mv_trip_c and mv_trip_d were not built" in output
 
 
 FAKE_HOST = {

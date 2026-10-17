@@ -8,7 +8,7 @@ hits both alike. Nothing here runs on its own: you start it.
 | :-- | :-- | :-- |
 | 1 | `rewrite` | Group `fact_trip` by its keys first, join the dimensions to that small result |
 | 2 | `index` | The rewrite plus two covering indexes (`schema/optimizations.sql`) |
-| 3 | `mv` | The rewrite reading summary tables A, B, C (`schema/summary_tables.sql`), falling back to the original when a table is missing or a filter is not covered |
+| 3 | `mv` | The rewrite reading summary tables A, B, C and D (`schema/summary_tables.sql`; D is B without the date and serves drilldown and pivot when no date filter is set), falling back to the original when a table is missing or a filter is not covered |
 
 Filter sets (all stages): none; `borough=Manhattan;payment_type=1`;
 `borough=Manhattan` with `2025-03-01` to `2025-03-31`. Each query gets 1 warm-up and

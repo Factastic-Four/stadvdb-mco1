@@ -1,3 +1,4 @@
+DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_d;
 DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_a;
 CREATE MATERIALIZED VIEW warehouse.mv_trip_a AS
 SELECT pickup_date_key,
@@ -51,6 +52,24 @@ FROM warehouse.fact_trip
 GROUP BY pickup_date_key, pickup_location_key, payment_type_key, vendor_key,
          taxi_type_key, rate_code_key;
 
+DROP MATERIALIZED VIEW IF EXISTS warehouse.mv_trip_d;
+CREATE MATERIALIZED VIEW warehouse.mv_trip_d AS
+SELECT pickup_location_key,
+       pickup_hour_key,
+       payment_type_key,
+       vendor_key,
+       taxi_type_key,
+       SUM(trips)::bigint AS trips,
+       SUM(fare_sum) AS fare_sum,
+       SUM(fare_count)::bigint AS fare_count,
+       SUM(tip_sum) AS tip_sum,
+       SUM(base_sum) AS base_sum,
+       SUM(total_sum) AS total_sum
+FROM warehouse.mv_trip_b
+GROUP BY pickup_location_key, pickup_hour_key, payment_type_key, vendor_key,
+         taxi_type_key;
+
 ANALYZE warehouse.mv_trip_a;
 ANALYZE warehouse.mv_trip_b;
 ANALYZE warehouse.mv_trip_c;
+ANALYZE warehouse.mv_trip_d;

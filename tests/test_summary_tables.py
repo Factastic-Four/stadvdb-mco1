@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from mco1.api.queries import drilldown, pivot, rateshare, rollup
@@ -5,11 +7,14 @@ from mco1.api.queries.summary import (
     VIEW_A,
     VIEW_B,
     VIEW_C,
+    VIEW_D,
     build_for_run,
     choose_static,
 )
 from mco1.setup import ROOT, sql_statements
 
+CARD = {"payment_type": 1}
+MARCH = {"date_from": date(2025, 1, 1), "date_to": date(2025, 3, 31)}
 SUMMARY_FILE = ROOT / "schema" / "summary_tables.sql"
 DROP_FILE = ROOT / "schema" / "drop_optimizations.sql"
 
@@ -17,12 +22,16 @@ DROP_FILE = ROOT / "schema" / "drop_optimizations.sql"
 @pytest.mark.parametrize(
     ("report", "level", "filters", "expected"),
     [
-        ("drilldown", "borough", {}, VIEW_A),
-        ("drilldown", "zone", {"payment_type": 1, "taxi_type": 2}, VIEW_A),
-        ("drilldown", "hour", {"borough": "Manhattan"}, VIEW_B),
+        ("drilldown", "borough", {}, VIEW_D),
+        ("drilldown", "zone", {"payment_type": 1, "taxi_type": 2}, VIEW_D),
+        ("drilldown", "zone", {"date_from": date(2025, 3, 1)}, VIEW_A),
+        ("drilldown", "hour", {"borough": "Manhattan"}, VIEW_D),
+        ("drilldown", "hour", {"date_to": date(2025, 3, 31)}, VIEW_B),
         ("drilldown", "zone", {"rate_code": 1}, VIEW_C),
         ("drilldown", "hour", {"rate_code": 1}, None),
-        ("pivot", "zone", {}, VIEW_B),
+        ("pivot", "zone", {}, VIEW_D),
+        ("pivot", "zone", {"date_from": None, "borough": "Manhattan"}, VIEW_D),
+        ("pivot", "borough", {"date_from": date(2025, 3, 1)}, VIEW_B),
         ("pivot", "borough", {"rate_code": 1}, None),
         ("rollup", "day", {"vendor": 1}, VIEW_A),
         ("rollup", "month", {"rate_code": 2}, VIEW_C),
@@ -60,7 +69,7 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
         covered_sql, _ = await build_for_run(
             connection, "drilldown", "zone", {}, original, rewrite
         )
-        assert "warehouse.mv_trip_a" in covered_sql
+        assert "warehouse.mv_trip_d" in covered_sql
         uncovered_sql, _ = await build_for_run(
             connection, "drilldown", "hour", {"rate_code": 1}, original, rewrite
         )
@@ -72,6 +81,9 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
             "pivot": await pivot.pivot(connection, "zone", {}),
             "rollup": await rollup.rollup(connection, "day", {}),
             "rate_share": await rateshare.rateshare(connection, "month", {}),
+            "pivot_card": await pivot.pivot(connection, "borough", CARD),
+            "pivot_march": await pivot.pivot(connection, "zone", MARCH),
+            "hour": await drilldown.drilldown(connection, "hour", CARD),
         }
         monkeypatch.setenv("MCO1_QUERY_VERSION", "mv")
         assert (
@@ -79,6 +91,9 @@ async def test_given_views_missing_or_present_when_mv_then_fallback_or_same_rows
         )
         assert await pivot.pivot(connection, "zone", {}) == expected["pivot"]
         assert await rollup.rollup(connection, "day", {}) == expected["rollup"]
+        assert await pivot.pivot(connection, "borough", CARD) == expected["pivot_card"]
+        assert await pivot.pivot(connection, "zone", MARCH) == expected["pivot_march"]
+        assert await drilldown.drilldown(connection, "hour", CARD) == expected["hour"]
         assert (
             await rateshare.rateshare(connection, "month", {}) == expected["rate_share"]
         )

@@ -211,6 +211,10 @@ It writes two files to `notes/bench/` (change with `--out-dir`), named `<label>-
 
 Run the baseline on the full data **before** any optimization, and keep the CSV and JSON of every run: the report's timing tables are built from them. Close other heavy programs while it runs, and compare runs only when the JSON shows the same machine, Postgres settings and data size.
 
+### Summary tables
+
+`schema/summary_tables.sql` builds four materialized views that the `mv` query version reads: `mv_trip_a` (date, location, payment type, vendor, taxi type), `mv_trip_b` (A plus the pickup hour), `mv_trip_c` (A plus the rate code) and `mv_trip_d` (B without the date, about 52,000 rows). `choose_static` in `src/mco1/api/queries/summary.py` picks the smallest one that covers the report, level and filters: D for drilldown and pivot when no date filter is set, otherwise A, B or C, and the original SQL when none covers it. They are snapshots of `fact_trip`: after a reload, rebuild them with `apply_optimizations` or refresh them with `REFRESH MATERIALIZED VIEW`, and refresh `mv_trip_b` before `mv_trip_d`, because D is built from B.
+
 ### work_mem experiment (separate from the benchmark)
 
 **The official benchmark settings stay at the Postgres default `work_mem = 4MB`.** Every table in `notes/bench/` and the final report is measured at 4MB. The work_mem test is a separate experiment and its numbers are never mixed into those tables.

@@ -56,7 +56,7 @@ async def split_connection(connection):
         )
         cursor = await connection.execute(
             "SELECT schemaname || '.' || matviewname AS name FROM pg_matviews"
-            " WHERE schemaname = 'warehouse'"
+            " WHERE schemaname = 'warehouse' ORDER BY name"
         )
         for row in await cursor.fetchall():
             await connection.execute(

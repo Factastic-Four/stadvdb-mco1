@@ -267,7 +267,7 @@ def test_given_hard_violation_when_loading_then_rejected_and_nothing_loaded(
 def test_given_dropoff_after_dim_date_when_loading_then_row_is_dropped_and_counted(
     etl_database, tmp_path, capsys
 ):
-    rows = CLEAN + [trip(12, 30, lpep_dropoff_datetime="2026-01-02 12:00:00")]
+    rows = CLEAN + [trip(12, 30, lpep_dropoff_datetime="2026-02-02 12:00:00")]
     path = write_csv(tmp_path / "g.csv", rows)
 
     assert run_load(etl_database, path) == 0
