@@ -295,62 +295,60 @@
     </table>
   </div>
 
-  {#if data.rows.length > SEARCH_THRESHOLD_ROWS || pageSize !== 'all'}
-    <div
-      class="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-background/95 px-4 py-1.5 text-xs text-subtle backdrop-blur"
-    >
-      <p class="numeric">
-        {#if pages.length > 1}
-          rows {firstShown + 1}–{firstShown + shownDetails} of {totalDetails}{hasSubtotals
-            ? ', with their subtotals'
-            : ''}
-        {:else}
-          {totalDetails} rows
-        {/if}
-      </p>
-      <div class="flex items-center gap-3">
-        <div class="flex items-center gap-1.5">
-          <span>Show</span>
-          <ToggleGroup.Root
-            type="single"
-            bind:value={() => String(pageSize), setPageSize}
-            size="sm"
-            class="gap-0.5"
-            aria-label="Rows per page"
-          >
-            <ToggleGroup.Item value="25" class="font-mono text-xs text-muted-foreground">25</ToggleGroup.Item>
-            <ToggleGroup.Item value="50" class="font-mono text-xs text-muted-foreground">50</ToggleGroup.Item>
-            <ToggleGroup.Item value="all" class="font-mono text-xs text-muted-foreground">All</ToggleGroup.Item>
-          </ToggleGroup.Root>
-        </div>
-        {#if pages.length > 1}
-          <div class="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="text-muted-foreground"
-              disabled={currentPage === 0}
-              onclick={() => (pageIndex = currentPage - 1)}
-            >
-              <ChevronLeftIcon />
-              Prev
-            </Button>
-            <span class="numeric">{currentPage + 1} / {pages.length}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              class="text-muted-foreground"
-              disabled={currentPage >= pages.length - 1}
-              onclick={() => (pageIndex = currentPage + 1)}
-            >
-              Next
-              <ChevronRightIcon />
-            </Button>
-          </div>
-        {/if}
+  <div
+    class="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-background/95 px-4 py-1.5 text-xs text-subtle backdrop-blur"
+  >
+    <p class="numeric">
+      {#if pages.length > 1}
+        rows {firstShown + 1}–{firstShown + shownDetails} of {totalDetails}{hasSubtotals
+          ? ', with their subtotals'
+          : ''}
+      {:else}
+        {totalDetails} rows
+      {/if}
+    </p>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5">
+        <span>Show</span>
+        <ToggleGroup.Root
+          type="single"
+          bind:value={() => String(pageSize), setPageSize}
+          size="sm"
+          class="gap-0.5"
+          aria-label="Rows per page"
+        >
+          <ToggleGroup.Item value="25" class="font-mono text-xs text-muted-foreground">25</ToggleGroup.Item>
+          <ToggleGroup.Item value="50" class="font-mono text-xs text-muted-foreground">50</ToggleGroup.Item>
+          <ToggleGroup.Item value="all" class="font-mono text-xs text-muted-foreground">All</ToggleGroup.Item>
+        </ToggleGroup.Root>
       </div>
+      {#if pages.length > 1}
+        <div class="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            class="text-muted-foreground"
+            disabled={currentPage === 0}
+            onclick={() => (pageIndex = currentPage - 1)}
+          >
+            <ChevronLeftIcon />
+            Prev
+          </Button>
+          <span class="numeric">{currentPage + 1} / {pages.length}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="text-muted-foreground"
+            disabled={currentPage >= pages.length - 1}
+            onclick={() => (pageIndex = currentPage + 1)}
+          >
+            Next
+            <ChevronRightIcon />
+          </Button>
+        </div>
+      {/if}
     </div>
-  {/if}
+  </div>
 </div>
 
 <style>

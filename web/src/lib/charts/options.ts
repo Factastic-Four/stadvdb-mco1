@@ -96,7 +96,7 @@ function categoryAxis(theme: ChartTheme, labels: string[], name: string, rotate 
     nameTextStyle: axisText(theme),
     axisLine: { lineStyle: { color: theme.gridLine } },
     axisTick: { show: false },
-    axisLabel: { ...axisText(theme), rotate, interval: rotate || labels.length <= 12 ? 0 : 'auto' },
+    axisLabel: { ...axisText(theme), rotate, interval: labels.length <= 12 ? 0 : 'auto', hideOverlap: true },
     splitLine: { show: false },
   }
 }
@@ -263,7 +263,7 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels, titleCase(data.level)),
+      xAxis: categoryAxis(theme, labels, titleCase(data.level), labels.length > 6 ? 35 : 0),
       yAxis: [valueAxis(theme, 'Revenue (USD)', compactMoney), { ...valueAxis(theme, 'Number of trips', compactCount, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
