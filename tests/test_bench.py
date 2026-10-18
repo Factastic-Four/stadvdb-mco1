@@ -6,6 +6,7 @@ import bench
 import psycopg
 import pytest
 
+from mco1.api.queries import cardtip
 from mco1.etl.fact import SYNTHETIC_LABEL
 
 # The app has no reports yet, so these tests time the query template, registered
@@ -96,6 +97,30 @@ def test_given_three_runs_when_benchmarking_then_runs_are_numbered_without_warm_
     assert len(rows) == 2 * 3
     assert sorted({row["run"] for row in rows}) == ["1", "2", "3"]
     assert {row["filters"] for row in rows} == {"borough=Queens"}
+
+
+def test_given_cardtip_when_choosing_filter_sets_then_payment_is_dropped() -> None:
+    cardtip_like = {"filters": cardtip.FILTERS}
+
+    sets = bench.accepted_filter_sets(cardtip_like, bench.DEFAULT_FILTER_SETS)
+
+    assert sets == [{}, {"borough": "Manhattan"}]
+
+
+def test_given_report_taking_all_filters_when_choosing_sets_then_unchanged() -> None:
+    every_filter = {"filters": ("borough", "payment_type")}
+
+    sets = bench.accepted_filter_sets(every_filter, bench.DEFAULT_FILTER_SETS)
+
+    assert sets == bench.DEFAULT_FILTER_SETS
+
+
+def test_given_sets_that_end_up_equal_when_choosing_then_each_is_timed_once() -> None:
+    no_filters = {"filters": ()}
+
+    sets = bench.accepted_filter_sets(no_filters, bench.DEFAULT_FILTER_SETS)
+
+    assert sets == [{}]
 
 
 def test_given_bad_runs_or_filter_when_parsing_then_error() -> None:

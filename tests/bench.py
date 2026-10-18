@@ -142,6 +142,21 @@ def filter_sets_from_args(filter_args: list[str], quick: bool = False) -> list[d
     return [reports.parse_filters(raw)]
 
 
+def accepted_filter_sets(report: dict, filter_sets: list[dict]) -> list[dict]:
+    """Drop the filters a report does not accept, as the API would refuse them.
+
+    A set that ends up the same as an earlier one is timed only once.
+    """
+    accepted = []
+    for filters in filter_sets:
+        kept = {
+            name: value for name, value in filters.items() if name in report["filters"]
+        }
+        if kept not in accepted:
+            accepted.append(kept)
+    return accepted
+
+
 def format_filters(filters: dict) -> str:
     if not filters:
         return "none"
@@ -192,7 +207,7 @@ async def bench_all(
             print(f"skipping {report_id}: not implemented yet")
             continue
         for level in report["levels"]:
-            for filters in filter_sets:
+            for filters in accepted_filter_sets(report, filter_sets):
                 label = f"{report_id}/{level} [{format_filters(filters)}]"
                 try:
                     rows = await bench_one(
@@ -225,7 +240,7 @@ async def bench_interleaved(
                 skipped.append(report_id)
                 continue
             for level in report["levels"]:
-                for filters in filter_sets:
+                for filters in accepted_filter_sets(report, filter_sets):
                     label = f"{report_id}/{level} [{format_filters(filters)}]"
                     try:
                         await bench_round(
