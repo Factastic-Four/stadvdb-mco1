@@ -1,14 +1,17 @@
+import asyncio
 import os
+import sys
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
+from typing import LiteralString, cast
 
 import psycopg
 import pytest
 from dotenv import load_dotenv
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 
 from mco1.config import query_version
 from mco1.setup import sql_statements
@@ -20,6 +23,10 @@ SQL_FILES = [
     ROOT / "tests" / "fixtures" / "sample_trips.sql",
 ]
 
+
+ASYNCIO_OPTIONS: dict[str, object] = (
+    {"loop_factory": asyncio.SelectorEventLoop} if sys.platform == "win32" else {}
+)
 
 OPTIMIZATIONS_BY_VERSION = {
     "index": ["optimizations.sql"],
@@ -58,10 +65,10 @@ def sample_database_url() -> Iterator[str]:
         try:
             with psycopg.connect(test_url, autocommit=True) as setup:
                 for path in SQL_FILES:
-                    setup.execute(path.read_text())
+                    setup.execute(cast(LiteralString, path.read_text()))
                 for path in optimization_files():
                     for statement in sql_statements(path.read_text()):
-                        setup.execute(statement)
+                        setup.execute(cast(LiteralString, statement))
             yield test_url
         finally:
             drop = sql.SQL("DROP DATABASE {} WITH (FORCE)")
@@ -69,15 +76,16 @@ def sample_database_url() -> Iterator[str]:
 
 
 @pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
+def anyio_backend() -> tuple[str, dict[str, object]]:
+    return "asyncio", ASYNCIO_OPTIONS
 
 
 @pytest.fixture
 async def connection(sample_database_url: str):
-    async with await psycopg.AsyncConnection.connect(
+    connecting = psycopg.AsyncConnection[DictRow].connect(
         sample_database_url, autocommit=True, row_factory=dict_row
-    ) as conn:
+    )
+    async with await connecting as conn:
         yield conn
 
 

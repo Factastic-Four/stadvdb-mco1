@@ -1,12 +1,16 @@
 from fastapi import Request
-from psycopg.rows import dict_row
+from psycopg import AsyncConnection
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from mco1.config import Settings
 
+DatabasePool = AsyncConnectionPool[AsyncConnection[DictRow]]
 
-def create_database_pool(settings: Settings) -> AsyncConnectionPool:
+
+def create_database_pool(settings: Settings) -> DatabasePool:
     return AsyncConnectionPool(
+        connection_class=AsyncConnection[DictRow],
         conninfo=settings.database_url,
         min_size=settings.database_pool_min_size,
         max_size=settings.database_pool_max_size,
@@ -24,5 +28,5 @@ def create_database_pool(settings: Settings) -> AsyncConnectionPool:
     )
 
 
-async def get_database_pool(request: Request) -> AsyncConnectionPool:
+async def get_database_pool(request: Request) -> DatabasePool:
     return request.app.state.database_pool

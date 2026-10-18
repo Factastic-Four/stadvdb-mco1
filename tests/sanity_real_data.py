@@ -16,6 +16,7 @@ count and one example row but never change the exit code.
 import argparse
 import os
 import sys
+from typing import Any, LiteralString, cast
 
 import psycopg
 from dotenv import load_dotenv
@@ -149,12 +150,18 @@ TOP_ZONES = (
 )
 
 
+def scalar(conn: psycopg.Connection, query: str) -> Any:
+    row = conn.execute(cast(LiteralString, query)).fetchone()
+    assert row is not None
+    return row[0]
+
+
 def run_checks(conn: psycopg.Connection) -> tuple[int, int]:
     """Print PASS/FAIL/WARN per check. Returns (failures, warnings)."""
     failures = 0
     warnings = 0
     for name, level, query, example_query in CHECKS:
-        offenders = conn.execute(query).fetchone()[0]
+        offenders = scalar(conn, query)
         if offenders == 0:
             print(f"  {'PASS':<18} {name}")
             continue
@@ -162,14 +169,14 @@ def run_checks(conn: psycopg.Connection) -> tuple[int, int]:
         failures += level == FAIL
         warnings += level == WARN
         if example_query:
-            print(f"      e.g. {conn.execute(example_query).fetchone()[0]}")
+            print(f"      e.g. {scalar(conn, example_query)}")
     return failures, warnings
 
 
 def print_overview(conn: psycopg.Connection) -> None:
     print("For your eyes:")
     for name, query in INFO_QUERIES:
-        print(f"  {name}: {conn.execute(query).fetchone()[0]:,}")
+        print(f"  {name}: {scalar(conn, query):,}")
     print("  top pickup zones:")
     for zone, trips in conn.execute(TOP_ZONES).fetchall():
         print(f"    {zone}: {trips:,}")
@@ -177,7 +184,7 @@ def print_overview(conn: psycopg.Connection) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     load_dotenv()
-    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").strip().splitlines()[0])
     parser.add_argument("--database-url", default=os.getenv("DATABASE_URL"))
     arguments = parser.parse_args(argv)
     if not arguments.database_url:

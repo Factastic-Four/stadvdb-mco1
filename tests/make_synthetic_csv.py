@@ -103,7 +103,9 @@ def make_csv(rows: int, out_dir: Path, seed: int) -> Path:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=(__doc__ or "").strip().splitlines()[0]
+    )
     parser.add_argument("--rows", type=int, default=DEFAULT_ROWS)
     parser.add_argument("--out", type=Path, default=Path("data/synthetic"))
     parser.add_argument("--seed", type=int, default=42)

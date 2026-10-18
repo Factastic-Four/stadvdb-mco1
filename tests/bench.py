@@ -31,7 +31,7 @@ from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 
 from mco1 import hostinfo
 from mco1.api import reports
@@ -387,7 +387,7 @@ async def run_bench(args: argparse.Namespace) -> tuple[Path, Path]:
     database_url = args.database_url or os.environ["DATABASE_URL"]
     filter_sets = filter_sets_from_args(args.filter, args.quick)
     started = datetime.now()
-    async with await psycopg.AsyncConnection.connect(
+    async with await psycopg.AsyncConnection[DictRow].connect(
         database_url, autocommit=True, row_factory=dict_row
     ) as connection:
         await refuse_synthetic_data(connection)

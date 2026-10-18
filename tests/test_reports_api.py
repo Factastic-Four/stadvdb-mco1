@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -420,7 +421,10 @@ async def test_given_query_hits_statement_timeout_when_requesting_then_504() -> 
         make_settings(UNREACHABLE_URL, mock_mode=False),
         database_statement_timeout_milliseconds=2_000,
     )
-    app = create_app(settings=settings, pool_factory=lambda _settings: CancellingPool())
+    app = create_app(
+        settings=settings,
+        pool_factory=lambda _settings: cast(Any, CancellingPool()),
+    )
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(

@@ -56,7 +56,7 @@
       <span class="text-faint" aria-hidden="true">·</span>
     {/if}
     <span>total <span class="text-text">{seconds(milliseconds)}</span></span>
-    {#if version}
+    {#if version && fallback}
       <span class="text-faint" aria-hidden="true">·</span>
       <span class="badge-tone" style:--tone={fallback ? 'var(--gold)' : 'var(--foam)'} title={fallback && requestedVersion ? fallbackNote(requestedVersion, version) : undefined}>
         {#if fallback}<TriangleAlertIcon class="size-3" aria-hidden="true" />{requestedVersion} → {version}{:else}{version}{/if}

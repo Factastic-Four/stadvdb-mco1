@@ -176,7 +176,7 @@
               {@const sorted = header.column.getIsSorted()}
               <th
                 scope="col"
-                class="sticky top-0 z-10 bg-background px-3 py-2.5 shadow-[0_1px_0_var(--color-border)] text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground uppercase"
+                class="sticky top-0 z-10 bg-background px-3 py-2.5 shadow-[0_2px_0_var(--color-border)] text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted-foreground uppercase"
                 class:text-right={isNumericFormat(spec.format)}
                 class:text-left={!isNumericFormat(spec.format)}
                 class:sticky-corner={index === 0 && stickyLabel}
@@ -211,7 +211,7 @@
               {@const format = column.spec.format}
               {@const value = row[column.name]}
               <td
-                class="border-b border-border/50 px-3 py-2.5 whitespace-nowrap"
+                class="border-b border-border px-3 py-2.5 whitespace-nowrap"
                 class:numeric={isNumericFormat(format)}
                 class:tabular-nums={isNumericFormat(format)}
                 class:text-right={isNumericFormat(format)}
@@ -277,7 +277,7 @@
             {#each columns as column, columnIndex (column.name)}
               {@const value = footer[column.name]}
               <td
-                class="sticky bottom-0 z-10 border-t border-border/50 bg-background px-3 py-3 font-medium whitespace-nowrap"
+                class="sticky bottom-0 z-10 border-t-2 border-border bg-background px-3 py-3 font-semibold whitespace-nowrap"
                 class:numeric={typeof value === 'number'}
                 class:text-right={typeof value === 'number'}
                 class:sticky-corner={columnIndex === 0 && stickyLabel}
@@ -354,9 +354,13 @@
 </div>
 
 <style>
+  tbody tr:not(.subtotal):nth-child(even) td {
+    background-color: color-mix(in srgb, var(--hl-low) 55%, transparent);
+  }
   .subtotal td {
-    font-weight: 500;
-    background: color-mix(in srgb, var(--muted) 20%, transparent);
+    font-weight: 600;
+    background: color-mix(in srgb, var(--iris) 12%, var(--background));
+    border-bottom-color: color-mix(in srgb, var(--iris) 35%, transparent);
   }
   .drillable {
     cursor: pointer;

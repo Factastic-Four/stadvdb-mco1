@@ -33,10 +33,11 @@ jobs:
       - name: Format Check
         run: uv run ruff format --check .
 
-      # pytest exits with code 5 when no tests are collected. That is fine
-      # until the team adds the first test.
+      - name: Type Check
+        run: uv run pyright
+
       - name: Tests
-        run: uv run pytest || [ $? -eq 5 ]
+        run: uv run pytest
 
   frontend:
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import LiteralString, cast
 
 import psycopg
 from dotenv import load_dotenv
@@ -156,7 +157,7 @@ def apply_optimizations(url: str) -> None:
         for path, label in OPTIMIZATION_STEPS:
             with console.task(label):
                 for statement in sql_statements(path.read_text()):
-                    conn.execute(statement)
+                    conn.execute(cast(LiteralString, statement))
 
 
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:

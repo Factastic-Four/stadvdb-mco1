@@ -3,10 +3,10 @@ from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout
+from psycopg_pool import PoolClosed, PoolTimeout
 
 from mco1.api.models import ErrorResponse, HealthResponse
-from mco1.db import get_database_pool
+from mco1.db import DatabasePool, get_database_pool
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ async def application_health() -> HealthResponse:
 )
 async def database_health(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> HealthResponse:
     timeout_seconds = request.app.state.settings.database_pool_timeout_seconds
     try:

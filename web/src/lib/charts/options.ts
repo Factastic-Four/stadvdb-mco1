@@ -40,6 +40,10 @@ function numberOf(value: unknown): number {
   return typeof value === 'number' ? value : 0
 }
 
+function titleCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
 function hourLabel(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`
 }
@@ -49,7 +53,7 @@ function base(theme: ChartTheme): ChartOption {
     animationDuration: 400,
     color: theme.series,
     textStyle: { fontFamily: theme.fontBody, color: theme.text },
-    grid: { left: 8, right: 8, top: 40, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+    grid: { left: 8, right: 8, top: 64, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'all' },
     legend: legend(theme),
   }
 }
@@ -57,7 +61,7 @@ function base(theme: ChartTheme): ChartOption {
 function legend(theme: ChartTheme) {
   return {
     top: 0,
-    right: 0,
+    left: 'center',
     icon: 'roundRect',
     itemWidth: 10,
     itemHeight: 10,
@@ -82,11 +86,14 @@ export function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
   }
 }
 
-function categoryAxis(theme: ChartTheme, labels: string[], rotate = 0, name?: string) {
+function categoryAxis(theme: ChartTheme, labels: string[], name: string, rotate = 0) {
   return {
     type: 'category',
     data: labels,
-    ...(name ? { name, nameLocation: 'middle', nameGap: rotate ? 52 : 30, nameTextStyle: axisText(theme) } : {}),
+    name,
+    nameLocation: 'middle',
+    nameGap: rotate ? 56 : 32,
+    nameTextStyle: axisText(theme),
     axisLine: { lineStyle: { color: theme.gridLine } },
     axisTick: { show: false },
     axisLabel: { ...axisText(theme), rotate, interval: rotate || labels.length <= 12 ? 0 : 'auto' },
@@ -166,8 +173,8 @@ function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels, labels.length > 8 ? 35 : 0),
-      yAxis: [valueAxis(theme, 'Trips', compactCount), { ...valueAxis(theme, 'Tip rate', percent, 'right'), splitLine: { show: false } }],
+      xAxis: categoryAxis(theme, labels, titleCase(data.level), labels.length > 8 ? 35 : 0),
+      yAxis: [valueAxis(theme, 'Number of trips', compactCount), { ...valueAxis(theme, 'Tip rate (%)', percent, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
         {
@@ -256,8 +263,8 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels),
-      yAxis: [valueAxis(theme, 'Revenue', compactMoney), { ...valueAxis(theme, 'Trips', compactCount, 'right'), splitLine: { show: false } }],
+      xAxis: categoryAxis(theme, labels, titleCase(data.level)),
+      yAxis: [valueAxis(theme, 'Revenue (USD)', compactMoney), { ...valueAxis(theme, 'Number of trips', compactCount, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
         {
@@ -302,8 +309,8 @@ function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     legend: null,
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, boroughs),
-      yAxis: valueAxis(theme, 'Tip rate', percent),
+      xAxis: categoryAxis(theme, boroughs, 'Borough'),
+      yAxis: valueAxis(theme, 'Tip rate (%)', percent),
       tooltip: tooltip(theme, {
         trigger: 'axis',
         valueFormatter: (value: number | null) => (value === null ? 'no trips' : exactPercent(value)),
@@ -368,10 +375,10 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      grid: { left: 8, right: 8, top: 28, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      grid: { left: 8, right: 8, top: 40, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'all' },
       legend: { show: false },
-      xAxis: categoryAxis(theme, categories, categories.length > 8 ? 35 : 0, byPeriod ? 'Period' : 'Borough'),
-      yAxis: { ...valueAxis(theme, 'Share of trips', percent), max: 100 },
+      xAxis: categoryAxis(theme, categories, byPeriod ? 'Period' : 'Borough', categories.length > 8 ? 35 : 0),
+      yAxis: { ...valueAxis(theme, 'Share of trips (%)', percent), max: 100 },
       tooltip: tooltip(theme, { trigger: 'axis', valueFormatter: exactPercent }),
       series: rateCodes.map((rateCode, index) => ({
         name: rateCode,

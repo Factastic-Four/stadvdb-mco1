@@ -2,6 +2,7 @@ import csv
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import LiteralString, cast
 
 import psycopg
 
@@ -54,7 +55,7 @@ def ensure_schema(conn: psycopg.Connection) -> None:
             f"The warehouse schema is incomplete (missing {', '.join(missing)}). "
             "Run `docker compose down -v` then `docker compose up -d` to start fresh."
         )
-    conn.execute(SCHEMA_FILE.read_text())
+    conn.execute(cast(LiteralString, SCHEMA_FILE.read_text()))
     conn.commit()
 
 
@@ -92,7 +93,7 @@ def read_zones() -> list[tuple]:
 
 
 def load_dimensions(conn: psycopg.Connection) -> int:
-    conn.execute(SEED_FILE.read_text())
+    conn.execute(cast(LiteralString, SEED_FILE.read_text()))
     zones = read_zones()
     with conn.cursor() as cursor:
         cursor.executemany(UPSERT_ZONE, zones)

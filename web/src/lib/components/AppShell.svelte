@@ -47,7 +47,7 @@
 </div>
 
 <Sheet.Root bind:open={drawerOpen}>
-  <Sheet.Content side="left" class="glass w-72 p-4">
+  <Sheet.Content side="left" class="glass w-72 overflow-y-auto p-4">
     <Sheet.Header class="p-0 pb-2">
       <Sheet.Title class="font-medium">NYC Taxi OLAP</Sheet.Title>
       <Sheet.Description class="sr-only">Choose a report</Sheet.Description>

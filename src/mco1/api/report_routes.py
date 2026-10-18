@@ -1,21 +1,21 @@
 import logging
 import time
-from typing import Annotated
+from typing import Annotated, Any
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout
+from psycopg_pool import PoolClosed, PoolTimeout
 
 from mco1.api import reports
 from mco1.api.models import ErrorResponse, ReportInfo, ReportResponse, SqlResponse
 from mco1.api.queries.summary import resolve_version
-from mco1.db import get_database_pool
+from mco1.db import DatabasePool, get_database_pool
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
-ERRORS = {
+ERRORS: dict[int | str, dict[str, Any]] = {
     status.HTTP_400_BAD_REQUEST: {"model": ErrorResponse},
     status.HTTP_404_NOT_FOUND: {"model": ErrorResponse},
     status.HTTP_501_NOT_IMPLEMENTED: {"model": ErrorResponse},
@@ -82,7 +82,7 @@ class ReportRequest:
 async def get_report(
     request: Request,
     report_request: Annotated[ReportRequest, Depends()],
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> dict:
     report = report_request.report
     level = report_request.level
@@ -108,7 +108,7 @@ async def get_report(
 async def get_report_sql(
     request: Request,
     report_request: Annotated[ReportRequest, Depends()],
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> dict:
     """The SQL and bound parameters the report runs for these parameters."""
     build = report_request.report.get("build")

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -78,16 +78,11 @@ def settings() -> Settings:
     )
 
 
-@pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
 @asynccontextmanager
 async def client_for_pool(
     settings: Settings, pool: FakePool
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(settings=settings, pool_factory=lambda _settings: pool)
+    app = create_app(settings=settings, pool_factory=lambda _settings: cast(Any, pool))
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(

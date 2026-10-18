@@ -1,32 +1,34 @@
 import logging
 from collections.abc import Mapping, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, LiteralString, cast
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from psycopg.errors import UndefinedColumn, UndefinedTable
-from psycopg_pool import AsyncConnectionPool, PoolClosed, PoolTimeout
+from psycopg_pool import PoolClosed, PoolTimeout
 
 from mco1.api.models import ErrorResponse, FilterOption, ZoneFilterOption
-from mco1.db import get_database_pool
+from mco1.db import DatabasePool, get_database_pool
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/filters", tags=["filters"])
 
-SCHEMA_ERROR_RESPONSE = {status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse}}
+SCHEMA_ERROR_RESPONSE: dict[int | str, dict[str, Any]] = {
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse}
+}
 
 
 async def _fetch_rows(
     request: Request,
-    pool: AsyncConnectionPool,
+    pool: DatabasePool,
     query: str,
     parameters: Sequence[Any] | Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     timeout_seconds = request.app.state.settings.database_pool_timeout_seconds
     try:
         async with pool.connection(timeout=timeout_seconds) as connection:
-            cursor = await connection.execute(query, parameters)
+            cursor = await connection.execute(cast(LiteralString, query), parameters)
             return await cursor.fetchall()
     except (UndefinedColumn, UndefinedTable) as error:
         logger.warning(
@@ -57,7 +59,7 @@ async def _fetch_rows(
 )
 async def list_boroughs(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,
@@ -79,7 +81,7 @@ async def list_boroughs(
 )
 async def list_zones(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
     borough: Annotated[str | None, Query(min_length=1)] = None,
 ) -> list[ZoneFilterOption]:
     query = """
@@ -104,7 +106,7 @@ async def list_zones(
 )
 async def list_vendors(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,
@@ -125,7 +127,7 @@ async def list_vendors(
 )
 async def list_payment_types(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,
@@ -146,7 +148,7 @@ async def list_payment_types(
 )
 async def list_rate_codes(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,
@@ -167,7 +169,7 @@ async def list_rate_codes(
 )
 async def list_trip_types(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,
@@ -188,7 +190,7 @@ async def list_trip_types(
 )
 async def list_taxi_types(
     request: Request,
-    pool: Annotated[AsyncConnectionPool, Depends(get_database_pool)],
+    pool: Annotated[DatabasePool, Depends(get_database_pool)],
 ) -> list[FilterOption]:
     rows = await _fetch_rows(
         request,

@@ -1,4 +1,7 @@
+from typing import LiteralString, cast
+
 from psycopg import AsyncConnection
+from psycopg.rows import DictRow
 
 from mco1.api.queries.common import build_where, check_level
 
@@ -53,11 +56,11 @@ def build_template(
 
 
 async def template(
-    connection: AsyncConnection,
+    connection: AsyncConnection[DictRow],
     level: str = DEFAULT_LEVEL,
     filters: dict | None = None,
     version: str | None = None,
 ) -> list[dict]:
     query, parameters = build_template(level, filters)
-    cursor = await connection.execute(query, parameters)
+    cursor = await connection.execute(cast(LiteralString, query), parameters)
     return await cursor.fetchall()

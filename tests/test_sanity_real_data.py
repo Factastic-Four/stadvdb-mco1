@@ -131,7 +131,9 @@ def test_given_sanity_run_then_it_writes_nothing(etl_database, tmp_path, capsys)
 
 def query_count(url: str) -> int:
     with psycopg.connect(url) as conn:
-        return conn.execute("SELECT count(*) FROM warehouse.fact_trip").fetchone()[0]
+        row = conn.execute("SELECT count(*) FROM warehouse.fact_trip").fetchone()
+        assert row is not None
+        return row[0]
 
 
 def test_given_warnings_and_a_failure_when_running_sanity_then_exit_is_one(

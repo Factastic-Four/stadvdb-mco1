@@ -204,13 +204,10 @@ If setup does not work on your machine, that is a bug in our docs. Fix the docs 
 
 ### Pre-Flight Checklist
 
-Before you push to `master`, run these. They are exactly what CI runs.
+Before you push to `master`, run this. It runs exactly what CI runs: ruff lint, ruff format check, pyright, pytest, then the web type check and build.
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
-cd web && bun run check && bun run build
+uv run nuke
 ```
 
 **If CI fails on `master`, the person who broke it fixes it immediately.**
@@ -219,7 +216,7 @@ cd web && bun run check && bun run build
 
 Formatting and lint rules are enforced by tools. If a tool can fix it, do not discuss it in review.
 
-**Python** (enforced by `ruff`):
+**Python** (enforced by `ruff` and `pyright`):
 
 - Format with `uv run ruff format .`. Lint with `uv run ruff check .`.
 - Type hints on function signatures.

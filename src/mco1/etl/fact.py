@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import LiteralString, cast
 
 import psycopg
 
@@ -56,24 +57,33 @@ def is_synthetic(files: list[Path]) -> bool:
 def drop_foreign_keys(conn: psycopg.Connection) -> list[tuple[str, str]]:
     keys = conn.execute(FOREIGN_KEYS).fetchall()
     for name, _ in keys:
-        conn.execute(f"ALTER TABLE warehouse.fact_trip DROP CONSTRAINT {name}")
+        conn.execute(
+            cast(
+                LiteralString,
+                f"ALTER TABLE warehouse.fact_trip DROP CONSTRAINT {name}",
+            )
+        )
     return keys
 
 
 def restore_foreign_keys(conn: psycopg.Connection, keys: list[tuple[str, str]]) -> None:
     for name, definition in keys:
         conn.execute(
-            f"ALTER TABLE warehouse.fact_trip ADD CONSTRAINT {name} {definition}"
+            cast(
+                LiteralString,
+                f"ALTER TABLE warehouse.fact_trip ADD CONSTRAINT {name} {definition}",
+            )
         )
 
 
 def replace_facts(conn: psycopg.Connection, csv_rows: int, synthetic: bool) -> int:
     for setting in BULK_SETTINGS:
-        conn.execute(setting)
+        conn.execute(cast(LiteralString, setting))
     conn.execute("TRUNCATE warehouse.fact_trip RESTART IDENTITY")
     keys = drop_foreign_keys(conn)
-    conn.execute(INSERT_FACTS)
-    loaded = conn.execute("SELECT count(*) FROM warehouse.fact_trip").fetchone()[0]
+    conn.execute(cast(LiteralString, INSERT_FACTS))
+    row = conn.execute("SELECT count(*) FROM warehouse.fact_trip").fetchone()
+    loaded = row[0] if row else 0
     if loaded != csv_rows:
         conn.rollback()
         raise ValueError(

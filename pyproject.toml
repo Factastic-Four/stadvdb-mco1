@@ -18,12 +18,14 @@ dev = "mco1.dev:main"
 setup = "mco1.setup:main"
 optimize = "mco1.setup:optimize"
 load = "mco1.etl.load:main"
+nuke = "mco1.preflight:main"
 
 [dependency-groups]
 dev = [
     "pytest",
     "httpx",
     "ruff",
+    "pyright",
 ]
 
 [build-system]
@@ -38,6 +40,11 @@ extend-exclude = ["notes", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+include = ["src", "tests"]
+extraPaths = ["tests", "scripts/opt"]
+pythonVersion = "3.11"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

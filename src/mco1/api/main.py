@@ -5,18 +5,17 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from psycopg_pool import AsyncConnectionPool
 
 from mco1.api.filters import router as filters_router
 from mco1.api.health import router as health_router
 from mco1.api.report_routes import router as reports_router
 from mco1.config import Settings
-from mco1.db import create_database_pool
+from mco1.db import DatabasePool, create_database_pool
 
 
 def create_app(
     settings: Settings | None = None,
-    pool_factory: Callable[[Settings], AsyncConnectionPool] = create_database_pool,
+    pool_factory: Callable[[Settings], DatabasePool] = create_database_pool,
 ) -> FastAPI:
     resolved_settings = settings or Settings.from_environment()
 

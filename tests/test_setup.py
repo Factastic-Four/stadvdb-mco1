@@ -2,6 +2,7 @@
 
 import gzip
 import shutil
+from typing import LiteralString, cast
 
 import psycopg
 import pytest
@@ -135,7 +136,7 @@ def test_given_data_when_optimizing_then_indexes_and_views_exist_then_drop_remov
 
         drop = setup.ROOT / "schema" / "drop_optimizations.sql"
         for statement in setup.sql_statements(drop.read_text()):
-            conn.execute(statement)
+            conn.execute(cast(LiteralString, statement))
         left = conn.execute(
             "SELECT count(*) FROM pg_matviews WHERE schemaname = 'warehouse'"
         ).fetchone()

@@ -11,6 +11,12 @@ sys.path.insert(0, str(setup.ROOT / "scripts" / "opt"))
 import tools  # noqa: E402
 
 
+def setting(conn: psycopg.Connection, name: str) -> str:
+    row = conn.execute("SELECT current_setting(%s)", (name,)).fetchone()
+    assert row is not None
+    return row[0]
+
+
 @pytest.fixture
 def tiny_database(etl_database, tmp_path, monkeypatch):
     folder = tmp_path / "clean"
@@ -89,10 +95,7 @@ def env_check(sample_database_url, tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "ENV_CHECK", tmp_path / "env.json")
     monkeypatch.setattr(tools, "listening_ports", lambda: [])
     with psycopg.connect(sample_database_url) as conn:
-        current = {
-            name: conn.execute("SELECT current_setting(%s)", (name,)).fetchone()[0]
-            for name in tools.BASELINE_SETTINGS
-        }
+        current = {name: setting(conn, name) for name in tools.BASELINE_SETTINGS}
     monkeypatch.setattr(tools, "BASELINE_SETTINGS", current)
     return current
 

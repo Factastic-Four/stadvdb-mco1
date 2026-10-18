@@ -1,6 +1,7 @@
 import csv
 import re
 from pathlib import Path
+from typing import LiteralString, cast
 
 import psycopg
 
@@ -116,15 +117,22 @@ def create_staging_table(conn: psycopg.Connection) -> None:
     columns = ["src_file TEXT", "src_line INTEGER", "taxi_type SMALLINT"]
     columns += ["pickup_datetime TIMESTAMP", "dropoff_datetime TIMESTAMP"]
     columns += [f"{c.lower()} {t}" for c, t in VALUE_TYPES.items()]
-    conn.execute(f"DROP TABLE IF EXISTS pg_temp.{STAGING_TABLE}")
-    conn.execute(f"CREATE TEMP TABLE {STAGING_TABLE} ({', '.join(columns)})")
+    conn.execute(cast(LiteralString, f"DROP TABLE IF EXISTS pg_temp.{STAGING_TABLE}"))
+    conn.execute(
+        cast(
+            LiteralString,
+            f"CREATE TEMP TABLE {STAGING_TABLE} ({', '.join(columns)})",
+        )
+    )
 
 
 def load_label_codes(conn: psycopg.Connection) -> dict[str, dict[str, str]]:
     """For each label column: dimension name -> code, read from the database."""
     codes = {}
     for column, (table, key, name) in LABEL_DIMENSIONS.items():
-        rows = conn.execute(f"SELECT {name}, {key} FROM warehouse.{table}").fetchall()
+        rows = conn.execute(
+            cast(LiteralString, f"SELECT {name}, {key} FROM warehouse.{table}")
+        ).fetchall()
         codes[column] = {label: str(code) for label, code in rows}
     return codes
 
@@ -181,7 +189,9 @@ def copy_file(conn: psycopg.Connection, path: Path, label_codes) -> int:
     columns = ", ".join(STAGING_COLUMNS)
     count = 0
     try:
-        with conn.cursor().copy(f"COPY {STAGING_TABLE} ({columns}) FROM STDIN") as copy:
+        with conn.cursor().copy(
+            cast(LiteralString, f"COPY {STAGING_TABLE} ({columns}) FROM STDIN")
+        ) as copy:
             for values in rows_for_copy(path, header, kind, label_codes):
                 copy.write_row(values)
                 count += 1

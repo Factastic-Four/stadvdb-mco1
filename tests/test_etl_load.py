@@ -1,8 +1,11 @@
 """The one-command load: tiny CSVs in, warehouse rows out, bad data rejected."""
 
+from typing import LiteralString, cast
+
 import make_synthetic_csv
 import psycopg
 import pytest
+from psycopg.rows import DictRow, dict_row
 from tiny_csv import tiny_rows, trip, write_csv
 
 from mco1.etl import load
@@ -17,7 +20,7 @@ def run_load(url, path) -> int:
 
 def query(url: str, sql: str) -> list[tuple]:
     with psycopg.connect(url) as conn:
-        return conn.execute(sql).fetchall()
+        return conn.execute(cast(LiteralString, sql)).fetchall()
 
 
 def fact_count(url: str) -> int:
@@ -27,9 +30,10 @@ def fact_count(url: str) -> int:
 def trip_at(url: str, row_number: int) -> dict:
     """The fact row for CSV data row N (trip_key follows file order)."""
     sql = f"SELECT * FROM warehouse.fact_trip WHERE trip_key = {row_number}"
-    with psycopg.connect(url) as conn:
-        conn.row_factory = psycopg.rows.dict_row
-        return conn.execute(sql).fetchone()
+    with psycopg.Connection[DictRow].connect(url, row_factory=dict_row) as conn:
+        row = conn.execute(cast(LiteralString, sql)).fetchone()
+        assert row is not None
+        return row
 
 
 # ---------------------------------------------------------------- good loads
