@@ -12,9 +12,11 @@
   import { readChartTheme } from '$lib/charts/theme'
   import {
     MAP_METRICS,
+    boroughFocus,
     buildMapOption,
     focusFor,
     loadZoneMap,
+    type MapLevel,
     type MapMetric,
     type MapSide,
     type ZoneStat,
@@ -34,22 +36,26 @@
   let {
     data,
     presentation,
+    level,
     selected,
+    focusBorough,
     onZone,
     hoveredId = $bindable(null),
     side = $bindable(null),
   }: {
     data: ReportResponse
     presentation: ReportPresentation
+    level: MapLevel
     selected: string | undefined
+    focusBorough?: string
     onZone: (zone: string | null) => void
     hoveredId?: string | null
     side?: MapSide | null
   } = $props()
 
   const zoneMap = createQuery(() => ({
-    queryKey: ['zone-map'],
-    queryFn: loadZoneMap,
+    queryKey: ['zone-map', level],
+    queryFn: () => loadZoneMap(level),
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
   }))
@@ -86,16 +92,20 @@
   let chart = $state.raw<ReturnType<typeof echarts.init> | null>(null)
   let lit: string | null = null
 
+  const focus = $derived(zoneMap.data && focusBorough ? boroughFocus(zoneMap.data, focusBorough) : undefined)
+
   const built = $derived.by(() => {
     void theme.current
     if (!zoneMap.data || !metric) return null
     return buildMapOption({
+      level,
       data,
       metric,
       zoneMap: zoneMap.data,
       selected,
       theme: readChartTheme(),
       scaleMax: hourScaleMax,
+      focus,
     })
   })
 
@@ -187,7 +197,7 @@
 
   const stats = $derived.by((): ZoneStat[] => {
     if (!selectedShape) return []
-    const keyColumn = data.columns.indexOf('location_key')
+    const keyColumn = data.columns.indexOf(level === 'zone' ? 'location_key' : 'label')
     const row = data.rows.find((cells) => String(cells[keyColumn]) === selected)
     if (!row) return []
     const record = Object.fromEntries(data.columns.map((name, index) => [name, row[index]]))
@@ -212,7 +222,7 @@
   $effect(() => {
     side = built
       ? {
-          title: `Top zones · ${metric?.label.toLowerCase()}`,
+          title: `Top ${level === 'zone' ? 'zones' : 'boroughs'} · ${metric?.label.toLowerCase()}`,
           ranking: built.ranking,
           detail: selectedShape
             ? { zone: selectedShape.zone, borough: selectedShape.borough, stats }
@@ -227,7 +237,9 @@
     const parts: string[] = []
     if (summary.hiddenRows > 0) {
       const value = metric?.format === 'count' ? ` (${formatCell(summary.hiddenValue, 'count')} trips)` : ''
-      parts.push(`${summary.hiddenRows} zones without a shape${value} are only in the table`)
+      const one = summary.hiddenRows === 1
+      const noun = level === 'zone' ? 'zone' : 'borough'
+      parts.push(`${summary.hiddenRows} ${noun}${one ? '' : 's'} without a shape${value} ${one ? 'is' : 'are'} only in the table`)
     }
     return parts.length > 0 ? parts.join(' · ') : null
   })
@@ -293,7 +305,7 @@
       bind:this={element}
       class="h-full w-full"
       role="img"
-      aria-label="Map of pickup zones colored by {metric?.label.toLowerCase()}"
+      aria-label="Map of pickup {level === 'zone' ? 'zones' : 'boroughs'} colored by {metric?.label.toLowerCase()}"
     ></div>
     <div class="absolute top-0 right-0 flex flex-col gap-1">
       {@render control('Zoom in', () => zoomBy(ZOOM_STEP), false, PlusIcon)}

@@ -26,6 +26,7 @@ dev = [
     "httpx",
     "ruff",
     "pyright",
+    "shapely>=2.2.0",
 ]
 
 [build-system]

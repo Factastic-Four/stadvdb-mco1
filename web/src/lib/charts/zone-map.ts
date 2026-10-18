@@ -4,11 +4,20 @@ import { echarts, type ChartOption } from './echarts'
 import { tooltip } from './options'
 import type { ChartTheme } from './theme'
 
-const MAP_NAME = 'nyc'
-const GEOJSON_URL = '/taxi_zones.geojson'
+export type MapLevel = 'zone' | 'borough'
+
+type MapSource = { mapName: string; url: string; nameProperty: string; keyColumn: string }
+
+const MAP_SOURCES: Record<MapLevel, MapSource> = {
+  zone: { mapName: 'nyc', url: '/taxi_zones.geojson', nameProperty: 'LocationID', keyColumn: 'location_key' },
+  borough: { mapName: 'nyc-boroughs', url: '/borough.geojson', nameProperty: 'borough', keyColumn: 'label' },
+}
 const AREA_ASPECT = 0.76
 const CITY_WIDTH = 0.56
 const CITY_HEIGHT = 0.42
+const ZONE_FIT = 0.4
+const BOROUGH_FIT = 0.9
+const BOROUGH_MIN_ZOOM = 1
 export const MAX_ZOOM = 14
 const RANKING_ROWS = 10
 
@@ -23,6 +32,9 @@ export const MAP_METRICS: Record<string, MapMetric[]> = {
 }
 
 export const MAP_LEVEL = 'zone'
+export const BOROUGH_MAP_LEVEL = 'borough'
+
+export const isMapLevel = (level: string): level is MapLevel => level in MAP_SOURCES
 
 export const hasMap = (reportId: string): boolean => reportId in MAP_METRICS
 
@@ -55,7 +67,7 @@ export type ZoneMap = {
 
 type Feature = {
   geometry: { coordinates: unknown }
-  properties: { LocationID: number | string; zone: string; borough: string }
+  properties: { LocationID?: number | string; zone?: string; borough: string }
 }
 
 type FeatureCollection = { type: 'FeatureCollection'; features: Feature[] }
@@ -69,7 +81,7 @@ function isFeatureCollection(value: unknown): value is FeatureCollection {
       (feature) =>
         typeof feature === 'object' &&
         feature !== null &&
-        typeof (feature as Feature).properties?.zone === 'string',
+        typeof (feature as Feature).properties?.borough === 'string',
     )
   )
 }
@@ -91,44 +103,64 @@ function boundsOf(coordinates: unknown): [number, number, number, number] {
   return box
 }
 
-export function focusFor(box: [number, number, number, number]): { center: [number, number]; zoom: number } {
+type Focus = { center: [number, number]; zoom: number }
+
+export function focusFor(box: [number, number, number, number], fit = ZONE_FIT, floor = 2): Focus {
   const width = Math.max(box[2] - box[0], 0.001)
   const height = Math.max(box[3] - box[1], 0.001)
-  const zoom = 0.4 * Math.min(CITY_WIDTH / width, CITY_HEIGHT / height)
+  const zoom = fit * Math.min(CITY_WIDTH / width, CITY_HEIGHT / height)
   return {
     center: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2],
-    zoom: Math.min(MAX_ZOOM, Math.max(2, zoom)),
+    zoom: Math.min(MAX_ZOOM, Math.max(floor, zoom)),
   }
 }
 
-let loading: Promise<ZoneMap> | null = null
+export function boroughFocus(zoneMap: ZoneMap, borough: string): Focus | undefined {
+  const box = boroughBounds(zoneMap, borough)
+  return box ? focusFor(box, BOROUGH_FIT, BOROUGH_MIN_ZOOM) : undefined
+}
 
-export function loadZoneMap(): Promise<ZoneMap> {
-  loading ??= fetch(GEOJSON_URL)
+function boroughBounds(zoneMap: ZoneMap, borough: string): [number, number, number, number] | null {
+  const boxes = [...zoneMap.zones.values()].filter((shape) => shape.borough === borough).map((shape) => shape.bbox)
+  if (boxes.length === 0) return null
+  return [
+    Math.min(...boxes.map((box) => box[0])),
+    Math.min(...boxes.map((box) => box[1])),
+    Math.max(...boxes.map((box) => box[2])),
+    Math.max(...boxes.map((box) => box[3])),
+  ]
+}
+
+const loading: Partial<Record<MapLevel, Promise<ZoneMap>>> = {}
+
+export function loadZoneMap(level: MapLevel = 'zone'): Promise<ZoneMap> {
+  const source = MAP_SOURCES[level]
+  loading[level] ??= fetch(source.url)
     .then((response) => {
-      if (!response.ok) throw new Error('The zone map could not be loaded.')
+      if (!response.ok) throw new Error('The map could not be loaded.')
       return response.json() as Promise<unknown>
     })
     .then((geojson) => {
-      if (!isFeatureCollection(geojson)) throw new Error('The zone map file is not valid GeoJSON.')
+      if (!isFeatureCollection(geojson)) throw new Error('The map file is not valid GeoJSON.')
       const zones = new Map<string, ZoneShape>()
       for (const feature of geojson.features) {
-        const id = String(feature.properties.LocationID)
-        feature.properties.LocationID = id
+        const { borough } = feature.properties
+        const id = level === 'zone' ? String(feature.properties.LocationID) : borough
+        if (level === 'zone') feature.properties.LocationID = id
         zones.set(id, {
-          zone: feature.properties.zone,
-          borough: feature.properties.borough,
+          zone: feature.properties.zone ?? borough,
+          borough,
           bbox: boundsOf(feature.geometry.coordinates),
         })
       }
-      echarts.registerMap(MAP_NAME, geojson as unknown as Parameters<typeof echarts.registerMap>[1])
+      echarts.registerMap(source.mapName, geojson as unknown as Parameters<typeof echarts.registerMap>[1])
       return { zones }
     })
     .catch((error: unknown) => {
-      loading = null
+      delete loading[level]
       throw error
     })
-  return loading
+  return loading[level]
 }
 
 export type MapSummary = {
@@ -138,20 +170,23 @@ export type MapSummary = {
 }
 
 export type MapArguments = {
+  level: MapLevel
   data: ReportResponse
   metric: MapMetric
   zoneMap: ZoneMap
   selected: string | undefined
   theme: ChartTheme
   scaleMax?: number
+  focus?: Focus
 }
 
-export function buildMapOption({ data, metric, zoneMap, selected, theme, scaleMax }: MapArguments): {
+export function buildMapOption({ level, data, metric, zoneMap, selected, theme, scaleMax, focus }: MapArguments): {
   option: ChartOption
   summary: MapSummary
   ranking: RankedZone[]
 } {
-  const keyColumn = data.columns.indexOf('location_key')
+  const source = MAP_SOURCES[level]
+  const keyColumn = data.columns.indexOf(source.keyColumn)
   const valueColumn = data.columns.indexOf(metric.key)
   const values = new Map<string, number>()
   const summary: MapSummary = { mapped: 0, hiddenRows: 0, hiddenValue: 0 }
@@ -169,6 +204,10 @@ export function buildMapOption({ data, metric, zoneMap, selected, theme, scaleMa
     }
   }
 
+  const boroughOf = (id: string) => {
+    const shape = zoneMap.zones.get(id)
+    return shape && shape.zone !== shape.borough ? shape.borough : ''
+  }
   const squash = metric.format === 'count'
   const scale = (value: number) => (squash ? Math.sqrt(value) : value)
   const maximum = scale(scaleMax ?? Math.max(1, ...values.values()))
@@ -179,7 +218,7 @@ export function buildMapOption({ data, metric, zoneMap, selected, theme, scaleMa
     .map(([id, value]) => ({
       id,
       zone: zoneMap.zones.get(id)?.zone ?? id,
-      borough: zoneMap.zones.get(id)?.borough ?? '',
+      borough: boroughOf(id),
       value,
       display: formatCell(value, metric.format),
       share: value / peak,
@@ -194,7 +233,11 @@ export function buildMapOption({ data, metric, zoneMap, selected, theme, scaleMa
 
   const describe = (id: string): string => {
     const shape = zoneMap.zones.get(id)
-    const header = shape ? `${shape.zone}<br/><span style="opacity:.7">${shape.borough}</span>` : id
+    const header = shape
+      ? shape.zone === shape.borough
+        ? shape.zone
+        : `${shape.zone}<br/><span style="opacity:.7">${shape.borough}</span>`
+      : id
     const value = values.get(id)
     if (value !== undefined) {
       return `${header}<br/><b>${formatCell(value, metric.format)}</b> ${metric.label.toLowerCase()}`
@@ -230,18 +273,19 @@ export function buildMapOption({ data, metric, zoneMap, selected, theme, scaleMa
         {
           name: metric.label,
           type: 'map',
-          map: MAP_NAME,
-          nameProperty: 'LocationID',
+          map: source.mapName,
+          nameProperty: source.nameProperty,
           roam: true,
           scaleLimit: { min: 1, max: 14 },
           aspectScale: AREA_ASPECT,
           selectedMode: false,
+          ...focus,
           left: 8,
           right: 8,
           top: 8,
           bottom: 8,
           label: { show: false },
-          itemStyle: { areaColor: theme.surface, borderColor: theme.border, borderWidth: 0.6 },
+          itemStyle: { areaColor: theme.surface, borderColor: theme.border, borderWidth: level === 'zone' ? 0.6 : 1 },
           emphasis: {
             focus: 'self',
             label: { show: false },

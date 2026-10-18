@@ -14,7 +14,7 @@
   import MapView from '$lib/components/MapView.svelte'
   import ReportChart from '$lib/components/ReportChart.svelte'
   import ViewToggle from '$lib/components/ViewToggle.svelte'
-  import { MAP_LEVEL, hasMap } from '$lib/charts/zone-map'
+  import { hasMap, isMapLevel } from '$lib/charts/zone-map'
   import ResultsTable from '$lib/components/ResultsTable.svelte'
   import { drillTarget, type DrillTarget, type RowRecord } from '$lib/reports/drill'
   import { spotlight } from '$lib/motion/anime'
@@ -110,6 +110,23 @@
   let mapSide = $state.raw<MapSide | null>(null)
   const mapAvailable = $derived(current ? hasMap(current.id) : false)
   const mapActive = $derived(mapAvailable && view.display === 'map')
+  const boroughMap = $derived(level === 'borough')
+
+  function drillPlace(place: string) {
+    const row = results.data?.rows
+      .map((cells) => Object.fromEntries((results.data?.columns ?? []).map((name, index) => [name, cells[index]])))
+      .find((record) => record.label === place)
+    const target = row ? drillFor(row) : null
+    if (target) view.drill(target.label, target.level, target.filters)
+  }
+
+  function pickPlace(place: string | null) {
+    if (boroughMap) {
+      if (place) drillPlace(place)
+      return
+    }
+    view.setFilter('zone', place)
+  }
   const exportHandle = $derived(mapActive ? mapHandle : chartHandle)
   let resultActions = $state<HTMLElement | null>(null)
 </script>
@@ -215,25 +232,20 @@
 
             <div class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
             <div use:spotlight class="spotlight relative h-96 min-w-0 flex-none p-3 md:p-4 md:h-auto md:min-h-72 md:min-h-0 md:flex-1">
-              {#if mapActive && level !== MAP_LEVEL}
-                <div class="flex h-full items-center justify-center">
-                  <EmptyState
-                    title="Switch to zone level"
-                    message="switch to zone level to see the map."
-                    actionLabel="Show zones"
-                    onAction={() => view.setLevel(MAP_LEVEL)}
+              {#if mapActive && isMapLevel(level)}
+                {#key level}
+                  <MapView
+                    bind:this={mapHandle}
+                    bind:hoveredId={hoveredZone}
+                    bind:side={mapSide}
+                    data={results.data}
+                    {presentation}
+                    {level}
+                    selected={boroughMap ? undefined : view.filters.zone}
+                    focusBorough={boroughMap ? undefined : view.filters.borough}
+                    onZone={pickPlace}
                   />
-                </div>
-              {:else if mapActive}
-                <MapView
-                  bind:this={mapHandle}
-                  bind:hoveredId={hoveredZone}
-                  bind:side={mapSide}
-                  data={results.data}
-                  {presentation}
-                  selected={view.filters.zone}
-                  onZone={(zone) => view.setFilter('zone', zone)}
-                />
+                {/key}
               {:else}
                 <ReportChart
                   bind:this={chartHandle}
@@ -249,7 +261,7 @@
               {/if}
             </div>
 
-            {#if mapActive && level === MAP_LEVEL && mapSide}
+            {#if mapActive && mapSide}
               <aside
                 class="flex shrink-0 flex-col gap-6 border-t border-border/50 p-4 md:w-60 md:overflow-y-auto md:border-t-0 md:border-l xl:w-72 2xl:w-80"
               >
@@ -265,9 +277,9 @@
                   <ZoneRanking
                     title={mapSide.title}
                     items={mapSide.ranking}
-                    selected={view.filters.zone}
+                    selected={boroughMap ? undefined : view.filters.zone}
                     bind:hoveredId={hoveredZone}
-                    onSelect={(id) => view.setFilter('zone', id === view.filters.zone ? null : id)}
+                    onSelect={(id) => pickPlace(id === view.filters.zone ? null : id)}
                   />
                 {/if}
               </aside>
