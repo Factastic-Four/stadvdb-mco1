@@ -102,6 +102,40 @@ cd web && bun install && bun run dev
 
 `data/` is gitignored, so every teammate builds their own copy (setup does it). To use CSVs you were given instead, put `green_taxi.csv` or `green_taxi.csv.gz` (and `yellow_taxi.csv`) in `data/clean/` before running setup. The loader downloads the zone lookup to `data/raw/` by itself. The database container sees `data/` read-only at `/data`.
 
+## Deploying with ngrok
+
+The API serves the built frontend at `/`, and the frontend calls `/api` on the same origin, so one tunnel to port 8000 shares the whole app. No CORS change is needed.
+
+**One time, on the machine that will host the demo:** install ngrok (`brew install ngrok`, or the [installer](https://ngrok.com/download) on Windows), then add your own authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken). Never commit the token.
+
+```bash
+ngrok config add-authtoken YOUR_TOKEN
+```
+
+Claim your free static domain under Universal Gateway, then Domains, so the link stays the same between sessions.
+
+**Each time:**
+
+```bash
+docker compose up -d
+cd web && bun install && bun run build && cd ..
+uv run dev --no-reload
+```
+
+In a second terminal:
+
+```bash
+ngrok http --url=YOUR_DOMAIN.ngrok-free.app 8000
+```
+
+Open the URL, then check `/health/db` and `/docs`. Without a static domain, run `ngrok http 8000` and use the random URL it prints.
+
+- The warehouse must already be loaded (`uv run setup`, or `uv run setup --full` for the final numbers).
+- Run the demo queries once beforehand. The first cold query is the slow one.
+- The tunnel only works while the host machine is awake and online. Run `caffeinate -dims` on macOS.
+- The free tier shows a one-time "Visit Site" page on a browser's first visit, and allows one agent session per account, so only one machine can serve a domain at a time.
+- The URL is public. Do not expose the Postgres port.
+
 ## Commands Reference
 
 ### Development
