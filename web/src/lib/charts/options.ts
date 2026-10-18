@@ -32,6 +32,23 @@ const TOP_PLACES = 20
 const LEGEND_ROWS = 10
 const TOP_HEATMAP_PLACES = 15
 
+// Axis labels use the 10px code font: about 6.2px per character, 16px per line.
+const LABEL_CHARACTER_PX = 6.2
+const LABEL_LINE_PX = 16
+// Longer labels are cut with an ellipsis (the tooltip still shows them in
+// full), at most a quarter of the chart height so the bars keep their room.
+const LABEL_MAX_PX = 96
+const LABEL_MIN_PX = 40
+// Room the value axes take on the sides of the plot.
+const VALUE_AXES_PX = 96
+
+export type ChartSize = { width: number; height: number }
+
+const DEFAULT_CHART_SIZE: ChartSize = { width: 800, height: 400 }
+// Below this height the value axes get fewer ticks so their labels keep apart.
+const SHORT_CHART_PX = 320
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 function toRecords(data: ReportResponse): RowRecord[] {
   return data.rows.map((cells) => Object.fromEntries(data.columns.map((name, index) => [name, cells[index]])))
 }
@@ -86,17 +103,63 @@ export function tooltip(theme: ChartTheme, options: Record<string, unknown>) {
   }
 }
 
-function categoryAxis(theme: ChartTheme, labels: string[], name: string, rotate = 0) {
+function categorySlot(count: number, width: number): number {
+  return Math.max(1, width - VALUE_AXES_PX) / Math.max(1, count)
+}
+
+// Labels stay flat when they fit their slot, tilt to 45 degrees when the tilted
+// lines are still a line apart, and stand upright otherwise. When even upright
+// lines do not fit, only every n-th label is shown so they keep a line apart.
+// Within one year the axis drops the year ("2025-03-05" reads "Mar 5"); the
+// tooltip and the table keep the full date.
+function periodLabel(labels: string[]): ((label: string) => string) | undefined {
+  const years = new Set(labels.map((label) => label.slice(0, 4)))
+  if (years.size !== 1 || !labels.every((label) => /^\d{4}-\d{2}(-\d{2})?$/.test(label))) return undefined
+  return (label: string) => {
+    const [, month, day] = label.split('-')
+    const name = MONTH_NAMES[Number(month) - 1]
+    return day ? `${name} ${Number(day)}` : name
+  }
+}
+
+function labelLayout(labels: string[], size: ChartSize) {
+  const fullLength = Math.max(0, ...labels.map((label) => label.length)) * LABEL_CHARACTER_PX
+  const slot = categorySlot(labels.length, size.width)
+  if (fullLength + 8 <= slot) return { rotate: 0, interval: 0, depth: LABEL_LINE_PX, truncate: null }
+  const cap = Math.min(LABEL_MAX_PX, Math.max(LABEL_MIN_PX, size.height / 4))
+  const longest = Math.min(fullLength, cap)
+  const truncate = fullLength > cap ? cap : null
+  const rotate = slot * Math.SQRT1_2 >= LABEL_LINE_PX ? 45 : 90
+  const interval = Math.max(0, Math.ceil(LABEL_LINE_PX / slot) - 1)
+  const depth = rotate === 45 ? (longest + LABEL_LINE_PX) * Math.SQRT1_2 : longest
+  return { rotate, interval, depth, truncate }
+}
+
+function categoryAxis(
+  theme: ChartTheme,
+  labels: string[],
+  name: string,
+  size: ChartSize,
+  format?: (label: string) => string,
+) {
+  const { rotate, interval, depth, truncate } = labelLayout(format ? labels.map(format) : labels, size)
   return {
     type: 'category',
     data: labels,
     name,
     nameLocation: 'middle',
-    nameGap: rotate ? 56 : 32,
+    nameGap: Math.round(depth + 16),
     nameTextStyle: axisText(theme),
     axisLine: { lineStyle: { color: theme.gridLine } },
     axisTick: { show: false },
-    axisLabel: { ...axisText(theme), rotate, interval: labels.length <= 12 ? 0 : 'auto', hideOverlap: true },
+    axisLabel: {
+      ...axisText(theme),
+      rotate,
+      interval,
+      ...(truncate ? { width: truncate, overflow: 'truncate' } : {}),
+      hideOverlap: true,
+      ...(format ? { formatter: format } : {}),
+    },
     splitLine: { show: false },
   }
 }
@@ -105,10 +168,12 @@ function valueAxis(
   theme: ChartTheme,
   name: string,
   format: (value: number) => string,
+  size: ChartSize,
   side: 'left' | 'right' = 'left',
 ) {
   return {
     type: 'value',
+    splitNumber: size.height < SHORT_CHART_PX ? 3 : 5,
     name,
     nameTextStyle: { ...axisText(theme), align: side },
     axisLabel: { ...axisText(theme), formatter: format },
@@ -161,7 +226,7 @@ function rankedItems(
     .map(({ value: _value, ...item }) => item)
 }
 
-function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+function drilldownChart(data: ReportResponse, theme: ChartTheme, size: ChartSize): ChartSpec {
   const records = toRecords(data)
   const shown = records.slice(0, TOP_PLACES)
   const labels = shown.map((row) => String(row.label))
@@ -173,8 +238,8 @@ function drilldownChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels, titleCase(data.level), labels.length > 8 ? 35 : 0),
-      yAxis: [valueAxis(theme, 'Number of trips', compactCount), { ...valueAxis(theme, 'Tip rate (%)', percent, 'right'), splitLine: { show: false } }],
+      xAxis: categoryAxis(theme, labels, titleCase(data.level), size),
+      yAxis: [valueAxis(theme, 'Number of trips', compactCount, size), { ...valueAxis(theme, 'Tip rate (%)', percent, size, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
         {
@@ -216,9 +281,9 @@ function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     option: {
       ...base(theme),
       legend: { show: false },
-      grid: { left: 8, right: 8, top: 8, bottom: 78, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
+      grid: { left: 8, right: 8, top: 24, bottom: 78, outerBoundsMode: 'same', outerBoundsContain: 'axisLabel' },
       xAxis: { type: 'category', data: hours.map(hourLabel), name: 'Pickup hour', nameLocation: 'middle', nameGap: 30, nameTextStyle: axisLabel, axisLabel, axisTick: { show: false }, axisLine: { show: false }, splitArea: { show: false } },
-      yAxis: { type: 'category', data: shown.map((row) => String(row.label)), name: data.level === 'zone' ? 'Pickup zone' : 'Pickup borough', nameLocation: 'end', nameTextStyle: { ...axisLabel, align: 'left' }, inverse: true, axisLabel: { ...axisLabel, fontFamily: theme.fontBody, fontSize: 11, color: theme.text }, axisTick: { show: false }, axisLine: { show: false } },
+      yAxis: { type: 'category', data: shown.map((row) => String(row.label)), name: data.level === 'zone' ? 'Pickup zone' : 'Pickup borough', nameLocation: 'start', nameGap: 10, nameTextStyle: { ...axisLabel, align: 'left' }, inverse: true, axisLabel: { ...axisLabel, fontFamily: theme.fontBody, fontSize: 11, color: theme.text }, axisTick: { show: false }, axisLine: { show: false } },
       visualMap: {
         min: 0,
         max: maximum,
@@ -252,7 +317,7 @@ function pivotChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   }
 }
 
-function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+function rollupChart(data: ReportResponse, theme: ChartTheme, size: ChartSize): ChartSpec {
   const detail = toRecords(data).filter((row) => row.row_type === data.level)
   const labels = detail.map((row) => String(row.label))
   return {
@@ -263,8 +328,8 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     },
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, labels, titleCase(data.level), labels.length > 6 ? 35 : 0),
-      yAxis: [valueAxis(theme, 'Revenue (USD)', compactMoney), { ...valueAxis(theme, 'Number of trips', compactCount, 'right'), splitLine: { show: false } }],
+      xAxis: categoryAxis(theme, labels, titleCase(data.level), size, periodLabel(labels)),
+      yAxis: [valueAxis(theme, 'Revenue (USD)', compactMoney, size), { ...valueAxis(theme, 'Number of trips', compactCount, size, 'right'), splitLine: { show: false } }],
       tooltip: tooltip(theme, { trigger: 'axis' }),
       series: [
         {
@@ -292,14 +357,25 @@ function rollupChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   }
 }
 
-function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+function cardtipChart(data: ReportResponse, theme: ChartTheme, size: ChartSize): ChartSpec {
   const detail = toRecords(data).filter((row) => row.row_type === 'borough_daytype')
   const boroughs = [...new Set(detail.map((row) => String(row.borough)))]
   const valueFor = (borough: string, dayType: string) =>
     detail.find((row) => row.borough === borough && row.day_type === dayType)?.tip_pct ?? null
+  // Two bars share each borough's slot; a value that is wider than its bar is
+  // turned upright so neighbouring values do not run into each other.
+  const barWidth = categorySlot(boroughs.length, size.width) / 2.4
+  const upright = barWidth < '00.00%'.length * LABEL_CHARACTER_PX
+  // Every placement field is set in both layouts: ECharts keeps a label's old
+  // rotation when a later option leaves `rotate` out, so going from a narrow to
+  // a wide chart would otherwise leave upright labels centred on the bar edge.
   const label = {
     show: true,
     position: 'top',
+    distance: 4,
+    ...(upright
+      ? { rotate: 90, align: 'left', verticalAlign: 'middle' }
+      : { rotate: 0, align: 'center', verticalAlign: 'bottom' }),
     color: theme.subtle,
     fontFamily: theme.fontCode,
     fontSize: 10,
@@ -309,8 +385,8 @@ function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
     legend: null,
     option: {
       ...base(theme),
-      xAxis: categoryAxis(theme, boroughs, 'Borough'),
-      yAxis: valueAxis(theme, 'Tip rate (%)', percent),
+      xAxis: categoryAxis(theme, boroughs, 'Borough', size),
+      yAxis: valueAxis(theme, 'Tip rate (%)', percent, size),
       tooltip: tooltip(theme, {
         trigger: 'axis',
         valueFormatter: (value: number | null) => (value === null ? 'no trips' : exactPercent(value)),
@@ -329,7 +405,7 @@ function cardtipChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   }
 }
 
-function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
+function rateShareChart(data: ReportResponse, theme: ChartTheme, size: ChartSize): ChartSpec {
   const records = toRecords(data)
   const boroughs = [...new Set(records.map((row) => String(row.borough)))]
   const byPeriod = boroughs.length === 1
@@ -377,8 +453,8 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
       ...base(theme),
       grid: { left: 8, right: 8, top: 40, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'all' },
       legend: { show: false },
-      xAxis: categoryAxis(theme, categories, byPeriod ? 'Period' : 'Borough', categories.length > 8 ? 35 : 0),
-      yAxis: { ...valueAxis(theme, 'Share of trips (%)', percent), max: 100 },
+      xAxis: categoryAxis(theme, categories, byPeriod ? 'Period' : 'Borough', size, byPeriod ? periodLabel(categories) : undefined),
+      yAxis: { ...valueAxis(theme, 'Share of trips (%)', percent, size), max: 100 },
       tooltip: tooltip(theme, { trigger: 'axis', valueFormatter: exactPercent }),
       series: rateCodes.map((rateCode, index) => ({
         name: rateCode,
@@ -393,7 +469,7 @@ function rateShareChart(data: ReportResponse, theme: ChartTheme): ChartSpec {
   }
 }
 
-const BUILDERS: Record<string, (data: ReportResponse, theme: ChartTheme) => ChartSpec> = {
+const BUILDERS: Record<string, (data: ReportResponse, theme: ChartTheme, size: ChartSize) => ChartSpec> = {
   drilldown: drilldownChart,
   pivot: pivotChart,
   rollup: rollupChart,
@@ -401,7 +477,11 @@ const BUILDERS: Record<string, (data: ReportResponse, theme: ChartTheme) => Char
   rate_share: rateShareChart,
 }
 
-export function chartFor(data: ReportResponse, theme: ChartTheme): ChartSpec | null {
+export function chartFor(
+  data: ReportResponse,
+  theme: ChartTheme,
+  size: ChartSize = DEFAULT_CHART_SIZE,
+): ChartSpec | null {
   const build = BUILDERS[data.report]
-  return build ? build(data, theme) : null
+  return build ? build(data, theme, size) : null
 }

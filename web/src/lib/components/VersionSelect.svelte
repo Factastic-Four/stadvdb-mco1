@@ -8,8 +8,8 @@
   const shown = $derived(queryVersion.selected ?? current ?? '')
 </script>
 
-<div class="flex max-w-full items-center gap-2">
-  <span class="eyebrow">Query version</span>
+<div class="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
+  <span class="eyebrow whitespace-nowrap">Query version</span>
   <ToggleGroup.Root
     type="single"
     bind:value={() => shown, (value) => value && isQueryVersion(value) && queryVersion.select(value)}

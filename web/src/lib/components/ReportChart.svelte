@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import type { ReportResponse } from '$lib/api/schemas'
   import { echarts } from '$lib/charts/echarts'
-  import { chartFor, type ChartLegendSpec } from '$lib/charts/options'
+  import { chartFor, type ChartLegendSpec, type ChartSize } from '$lib/charts/options'
   import { readChartTheme } from '$lib/charts/theme'
   import type { RowRecord } from '$lib/reports/drill'
   import { theme } from '$lib/state/theme.svelte'
@@ -25,10 +25,12 @@
   let lit: Record<string, unknown> | null = null
 
   let chart = $state.raw<ReturnType<typeof echarts.init> | null>(null)
+  // Rounded so a resize only rebuilds the chart when the label layout could change.
+  let chartSize = $state<ChartSize>()
 
   const spec = $derived.by(() => {
     void theme.current
-    return chartFor(data, readChartTheme())
+    return chartFor(data, readChartTheme(), chartSize)
   })
 
   onMount(() => {
@@ -50,7 +52,12 @@
     chart.on('mouseout', () => {
       hoveredKey = null
     })
-    const resize = new ResizeObserver(() => chart?.resize())
+    const resize = new ResizeObserver(() => {
+      chart?.resize()
+      const width = Math.round(element.clientWidth / 16) * 16
+      const height = Math.round(element.clientHeight / 16) * 16
+      if (chartSize?.width !== width || chartSize?.height !== height) chartSize = { width, height }
+    })
     resize.observe(element)
     return () => {
       resize.disconnect()
