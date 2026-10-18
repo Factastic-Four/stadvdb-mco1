@@ -218,10 +218,10 @@
       {:else}
         <div
           class:opacity-60={results.isPlaceholderData}
-          class="flex min-h-0 flex-1 flex-col overflow-y-auto transition-opacity workspace:overflow-hidden"
+          class="flex min-h-0 flex-1 flex-col overflow-auto transition-opacity"
         >
           <div
-            class="flex flex-none flex-col border-b border-border/50 workspace:h-[52dvh] workspace:min-h-[22rem] xl:flex-row xl:workspace:h-[45dvh]"
+            class="sticky left-0 flex flex-none flex-col border-b border-border/50 workspace:h-[52dvh] workspace:min-h-[22rem] xl:flex-row xl:workspace:h-[45dvh]"
           >
             <aside
               class="flex shrink-0 flex-col gap-4 border-b border-border/50 p-3 xl:w-64 xl:p-4 xl:overflow-y-auto xl:border-r xl:border-b-0"
@@ -305,7 +305,7 @@
             </div>
           </div>
 
-          <div class="relative flex max-h-[36rem] min-h-96 flex-col bg-background workspace:max-h-none workspace:min-h-0 workspace:flex-1">
+          <div class="relative flex flex-none flex-col bg-background">
             <ResultsTable
               data={results.data}
               {presentation}

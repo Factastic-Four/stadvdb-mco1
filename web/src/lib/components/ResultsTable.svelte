@@ -119,10 +119,41 @@
     columns.some((column) => typeof data.totals[column.name] === 'number') ? data.totals : null,
   )
 
+  let root: HTMLDivElement
+  let barHeight = $state(0)
+  let viewWidth = $state<number>()
+
+  function scrollParent(element: HTMLElement): HTMLElement | null {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node
+    }
+    return null
+  }
+
+  // A wide table scrolls the results area sideways; the page bar keeps to the
+  // visible width so its controls stay on screen.
+  $effect(() => {
+    const scroller = scrollParent(root)
+    if (!scroller) return
+    const observer = new ResizeObserver(() => (viewWidth = scroller.clientWidth))
+    observer.observe(scroller)
+    return () => observer.disconnect()
+  })
+
   function setPageSize(value: string) {
     if (!value) return
     pageSize = value === 'all' ? 'all' : (Number(value) as PageSize)
     pageIndex = 0
+  }
+
+  // The table grows with its page and the results area scrolls, so a new page
+  // would otherwise open where the last one ended.
+  function goToPage(index: number) {
+    pageIndex = index
+    const scroller = scrollParent(root)
+    if (scroller && root.getBoundingClientRect().top < scroller.getBoundingClientRect().top) {
+      root.scrollIntoView({ block: 'start' })
+    }
   }
 
   function heat(name: string, value: unknown): string | undefined {
@@ -149,10 +180,10 @@
   }
 </script>
 
-<div class="flex min-h-0 w-full flex-1 flex-col">
+<div bind:this={root} class="flex w-max min-w-full flex-col">
   {#if data.rows.length > SEARCH_THRESHOLD_ROWS}
     <label
-      class="m-2 flex h-9 w-full max-w-xs shrink-0 items-center gap-2 rounded-sm border border-input bg-hl-low px-3.5 focus-within:border-iris/60"
+      class="sticky left-0 m-2 flex h-9 w-full max-w-xs shrink-0 items-center gap-2 rounded-sm border border-input bg-hl-low px-3.5 focus-within:border-iris/60"
     >
       <SearchIcon class="size-3.5 text-subtle" aria-hidden="true" />
       <span class="sr-only">Find rows</span>
@@ -166,7 +197,7 @@
     </label>
   {/if}
 
-  <div class="min-h-0 w-full flex-1 overflow-auto">
+  <div class="w-full">
     <table class="w-full border-separate border-spacing-0 text-sm">
       <thead>
         {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
@@ -277,7 +308,8 @@
             {#each columns as column, columnIndex (column.name)}
               {@const value = footer[column.name]}
               <td
-                class="sticky bottom-0 z-10 border-t-2 border-border bg-background px-3 py-3 font-semibold whitespace-nowrap"
+                class="sticky z-10 border-t-2 border-border bg-background px-3 py-3 font-semibold whitespace-nowrap"
+                style:bottom={`${barHeight}px`}
                 class:numeric={typeof value === 'number'}
                 class:text-right={typeof value === 'number'}
                 class:sticky-corner={columnIndex === 0 && stickyLabel}
@@ -296,7 +328,9 @@
   </div>
 
   <div
-    class="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-background/95 px-4 py-1.5 text-xs text-subtle backdrop-blur"
+    bind:clientHeight={barHeight}
+    style:width={viewWidth ? `${viewWidth}px` : undefined}
+    class="sticky bottom-0 left-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-background/95 px-4 py-1.5 text-xs text-subtle backdrop-blur"
   >
     <p class="numeric">
       {#if pages.length > 1}
@@ -329,7 +363,7 @@
             size="sm"
             class="text-muted-foreground"
             disabled={currentPage === 0}
-            onclick={() => (pageIndex = currentPage - 1)}
+            onclick={() => goToPage(currentPage - 1)}
           >
             <ChevronLeftIcon />
             Prev
@@ -340,7 +374,7 @@
             size="sm"
             class="text-muted-foreground"
             disabled={currentPage >= pages.length - 1}
-            onclick={() => (pageIndex = currentPage + 1)}
+            onclick={() => goToPage(currentPage + 1)}
           >
             Next
             <ChevronRightIcon />
@@ -375,6 +409,15 @@
     left: 0;
     z-index: 1;
     background: var(--background);
+  }
+  /* The pinned column sits over the scrolled cells, so its stripe and hover
+     colors are mixed onto the page background instead of being see-through. */
+  tbody tr:not(.subtotal):nth-child(even) td.sticky-label {
+    background-color: color-mix(in srgb, var(--hl-low) 55%, var(--background));
+  }
+  .drillable:hover td.sticky-label,
+  .drillable:focus-visible td.sticky-label {
+    background-color: color-mix(in srgb, var(--hl-med) 45%, var(--background));
   }
   .sticky-corner {
     left: 0;
